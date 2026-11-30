@@ -1884,7 +1884,7 @@ function tabTypesInUse() {
   const pay = issueMode.pay || {};
   const rule = cashierMode === 'ipd' ? t => !t.drugRule && !t.payRule   // the issue modes are OPD only
     : issueMode.mode === 'drug' ? t => !!t.drugRule
-    : issueMode.mode === 'pay'  ? t => !!t.payRule && (t.payRule === 'dept' ? pay.deptOn === true : t.payRule === 'pttype' ? pay.ptOn === true
+    : issueMode.mode === 'pay'  ? t => !!t.payRule && (t.payRule === 'dept' ? pay.deptOn === true : t.payRule === 'pttype' ? (pay.ptOn === true || (pay.edcOn !== false && (pay.cashPttypes || []).length > 0))
         // แยกยาน้อย / ยามาก may be ticked for one money route only — the other keeps its single queue
         : (pay.drugOn === true && pay[t.payRule === 'cash' ? 'drugCash' : 'drugFree'] !== false) ? (!!t.drugSize || (Number(pay.drugMin) || 0) > 1) : !t.drugSize)
     : t => !t.drugRule && !t.payRule;
@@ -2154,7 +2154,7 @@ function nsRow(t) {
       <div class="wq-action-cell"><div class="fl-ns-acts">
         <button class="btn-fl-more" title="เรียกคิวนี้อีกครั้งที่ช่องของเครื่องนี้" onclick="recallNoShow('${d}')">↺ เรียกซ้ำ</button>
         <button class="btn-fl-more ns-clear" title="เอาออกจากจอแสดงคิวไม่มา" onclick="clearNoShowDisplay('${d}')">🧹 เคลีย</button>
-        ${flowRole() === 'cashier' && t.flowFrom ? `<button class="btn-fl-more" title="ชำระแล้ว / ไม่ต้องชำระ — ส่งคิวนี้กลับห้องยาเอง" onclick="openFlowAct('paid','${d}')">${t.endsAtCashier || t.drugCount === 0 ? '✓ ปิดคิว' : '↩ ส่งห้องยา'}</button>` : ''}
+        ${flowRole() === 'cashier' && t.flowFrom ? `<button class="btn-fl-more" title="ชำระแล้ว / ไม่ต้องชำระ — ส่งคิวนี้กลับห้องยาเอง" onclick="openFlowAct('paid','${d}')">${t.endsAtCashier || (t.drugCount === 0 && !t.supplyCount) ? '✓ ปิดคิว' : '↩ ส่งห้องยา'}</button>` : ''}
       </div></div>
     </div>`;
 }
@@ -2309,7 +2309,7 @@ setInterval(() => { if (flOn()) renderWaiting(); }, 30000);
 function rcptOf(t) { const rs = t && t.vn ? rcptStatus[String(t.vn).trim()] : null; return rs && (rs.receipt ? 'receipt' : rs.debt ? 'debt' : null); }
 function sendBackBtn(t) {
   if (flowRole() !== 'cashier' || !t.flowFrom || t.flowDone) return '';
-  const paid = rcptOf(t), ends = t.endsAtCashier || t.drugCount === 0;
+  const paid = rcptOf(t), ends = t.endsAtCashier || (t.drugCount === 0 && !t.supplyCount);
   const tip = paid ? `HOSxP มี${paid === 'receipt' ? 'ใบเสร็จ' : 'ใบแจ้งหนี้'}แล้ว — ${ends ? 'ปิดคิวที่การเงิน' : 'ส่งกลับห้องยาได้เลย'} ไม่ต้องเรียก`
     : `ยังไม่มีใบเสร็จ / ใบแจ้งหนี้ใน HOSxP — ${ends ? 'ปิดคิว' : 'ส่งกลับห้องยา'}โดยไม่เรียก ต้องใส่เหตุผล`;
   return `<button class="btn-fl-back${paid ? ' paid' : ''}" title="${flEsc(tip)}" onclick="openFlowAct('paid','${t.display}')">${ends ? '✓ ปิดคิว' : '↩ ส่งห้องยา'}</button>`;
@@ -2365,7 +2365,7 @@ function openFlowAct(kind, display) {
     const stuck = role === 'cashier' ? ((flow && flow.cashier && flow.cashier.paidStuck) || []).find(x => x.display === display) : null;
     const paid = notCalled || inNs ? (rcptOf(t) || (stuck && stuck.how) || null) : null;
     if (inNs) {
-      const ends = t.endsAtCashier || t.drugCount === 0;
+      const ends = t.endsAtCashier || (t.drugCount === 0 && !t.supplyCount);
       document.getElementById('flmTitle').textContent = ends ? 'ปิดคิว (กดไม่มาไว้) · จบที่การเงิน' : 'ส่งกลับห้องยา (กดไม่มาไว้)';
       document.getElementById('flmDesc').textContent = paid
         ? `HOSxP มี${paid === 'receipt' ? 'ใบเสร็จ' : 'ใบแจ้งหนี้'}ของ visit นี้แล้ว — คนไข้ชำระแล้วแม้คิวถูกกดไม่มา · ${ends ? 'คิวนี้ไม่มียา จะปิดที่การเงิน' : 'คิวจะไปที่ “พร้อมจ่ายยา” ของห้องยาทันที'}`
@@ -2374,7 +2374,7 @@ function openFlowAct(kind, display) {
       document.getElementById('flmGo').textContent = ends ? '✓ ปิดคิว' : '↩ ส่งกลับห้องยา';
     }
     if (notCalled) {
-      const ends = t.endsAtCashier || t.drugCount === 0;
+      const ends = t.endsAtCashier || (t.drugCount === 0 && !t.supplyCount);
       document.getElementById('flmTitle').textContent = ends ? 'ปิดคิวโดยไม่เรียก · จบที่การเงิน' : 'ส่งกลับห้องยาโดยไม่เรียก';
       document.getElementById('flmDesc').textContent = paid
         ? `HOSxP มี${paid === 'receipt' ? 'ใบเสร็จ' : 'ใบแจ้งหนี้'}ของ visit นี้แล้ว — ${ends ? 'คิวนี้ไม่มียา จะปิดที่การเงิน' : 'คิวจะไปที่ “พร้อมจ่ายยา” ของห้องยาทันที'}`
@@ -2525,7 +2525,7 @@ function statusCell(t, i) {
   if (rs && rs.debt)    tags.push(`<span class="st-tag st-debt" title="มีใบแจ้งหนี้ (rcpt_debt)">📄 ออกใบแจ้งหนี้แล้ว</span>`);
   // เดินคิวตามสถานะ HOSxP: drug check done / no drugs · back from the cashier · route changed · moved by hand
   if (t.flowFrom && !t.flowDone) {
-    if (t.endsAtCashier || t.drugCount === 0)
+    if (t.endsAtCashier || (t.drugCount === 0 && !t.supplyCount))
       tags.push(`<span class="st-tag fl-t fl-t-end" title="visit นี้ไม่มีรายการยา (มีแต่ค่าบริการ) — ไม่ต้องตรวจยา ชำระเงินแล้วจบที่การเงิน ไม่กลับห้องยา">💊 ไม่มียา · จบที่การเงิน</span>`);
     else if (t.rxCheckedAt)
       tags.push(`<span class="st-tag fl-t fl-t-back" title="ห้องยาตรวจสอบยาแล้ว — ชำระเงินแล้วคิวจะกลับห้องยาเอง">✅ ตรวจยาแล้ว ${esc(String(t.rxCheckedAt).slice(0, 5))}</span>`);

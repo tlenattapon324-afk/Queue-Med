@@ -139,6 +139,8 @@
     .drug-card.open .drug-list{display:block}
     .drug-item{background:#fff;border-radius:10px;padding:9px 12px;margin-bottom:6px}
     .drug-item-name{font-weight:700;color:var(--ink)}
+    .drug-sup-head{font-weight:700;color:#0f766e;margin:2px 0 6px}
+    .drug-item.sup{border-left:4px solid #14b8a6}
     .drug-item-usage{font-size:.88rem;color:#3b4456}
     .drug-item-meta{display:flex;gap:14px;font-size:.82rem;color:var(--muted)}
     .drug-item-meta b{color:var(--coral-dark)}
@@ -389,6 +391,7 @@
     .cash-pt-results button:hover{background:#ffedd5;border-color:#fb923c}
     .cash-pt-results button small{color:#94a3b8;flex:none}
     .pt-route-note:empty{display:none}
+    .pt-route-note{white-space:pre-line}
     input.im-tag{width:100%;min-width:0;border:1.5px dashed transparent;font-family:inherit;outline:none;cursor:text}
     input.im-tag:hover{border-color:currentColor}
     input.im-tag:focus{border-style:solid;border-color:currentColor;background:#fff}
@@ -1488,14 +1491,23 @@ function loadPatientDrugs(vn) {
   .then(r => r.json())
   .then(d => {
     if (!d.success) { summaryEl.innerHTML = '⚠ โหลดรายการยาไม่สำเร็จ'; return; }
-    const items = d.items || [];
+    const items = d.items || [], sups = d.supplies || [];
+    const supHtml = sups.length ? `<div class="drug-sup-head">🩹 เวชภัณฑ์ ${sups.length} รายการ</div>` + sups.map(it => `
+      <div class="drug-item sup">
+        <div class="drug-item-name">${escHtml(it.name || '(ไม่ระบุชื่อเวชภัณฑ์)')}</div>
+        <div class="drug-item-meta">
+          <span>จำนวน: <b>${it.qty ?? '-'}</b></span>
+          <span>ราคา: <b>${it.price != null ? Number(it.price).toLocaleString('th-TH', {minimumFractionDigits:2, maximumFractionDigits:2}) : '-'}</b> บาท</span>
+        </div>
+      </div>`).join('') : '';
+    const supSum = sups.length ? ` · 🩹 เวชภัณฑ์ <b>${sups.length}</b> รายการ` : '';
     if (!items.length) {
-      summaryEl.innerHTML = 'ไม่มีรายการยา';
-      listEl.innerHTML = '';
+      summaryEl.innerHTML = 'ไม่มีรายการยา' + supSum;
+      listEl.innerHTML = supHtml;
       return;
     }
-    summaryEl.innerHTML = `มียา <b>${items.length}</b> รายการ`;
-    listEl.innerHTML = items.map(it => `
+    summaryEl.innerHTML = `มียา <b>${items.length}</b> รายการ${supSum}`;
+    listEl.innerHTML = supHtml + items.map(it => `
       <div class="drug-item">
         <div class="drug-item-name">${escHtml(it.drugName || '(ไม่ระบุชื่อยา)')}</div>
         ${it.usage ? `<div class="drug-item-usage">📋 ${escHtml(it.usage)}</div>` : ''}
@@ -1520,12 +1532,13 @@ function showNotice(kind, html) {
 async function autoIssueByDrugs(p) {
   if (!p.vn) { showNotice('warn', '⚠ ไม่พบ VN ของการมาวันนี้ — กรุณาเลือกประเภทคิวเอง'); return; }
   showNotice('wait', '⏳ กำลังนับรายการยา...');
-  let n = null;
+  let n = null, sup = null;
   try {
     const r = await fetch('/api/drug-counts', { method: 'POST', headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ vns: [p.vn] }) }).then(x => x.json());
-    if (r.success) n = r.counts[String(p.vn).trim()] ?? 0;
+    if (r.success) { n = r.counts[String(p.vn).trim()] ?? 0; sup = r.supplies ? (r.supplies[String(p.vn).trim()] ?? 0) : null; }
   } catch (e) {}
+  const supTxt = sup ? ` · 🩹 เวชภัณฑ์ <b>${sup}</b> รายการ` : '';
   if (currentPatient !== p) return;   // staff already went back / looked up someone else
   if (n === null) {
     showNotice('warn', '⚠ นับรายการยาไม่สำเร็จ — กรุณาเลือกประเภทคิวเอง');
@@ -1534,16 +1547,16 @@ async function autoIssueByDrugs(p) {
   }
   const rule = (issueMode.rules || []).find(r => n >= r.min && n <= r.max && queueTypes.some(t => t.id === r.typeId));
   if (!rule) {
-    showNotice('warn', `💊 ยา <b>${n}</b> รายการ — ไม่อยู่ในช่วงที่ตั้งไว้ กรุณาเลือกประเภทคิวเอง`);
-    if (manualPick()) openPick(p, null, `💊 ยา <b>${n}</b> รายการ — ไม่อยู่ในช่วงที่ตั้งไว้`, { drugCount: n });
+    showNotice('warn', `💊 ยา <b>${n}</b> รายการ${supTxt} — ไม่อยู่ในช่วงที่ตั้งไว้ กรุณาเลือกประเภทคิวเอง`);
+    if (manualPick()) openPick(p, null, `💊 ยา <b>${n}</b> รายการ${supTxt} — ไม่อยู่ในช่วงที่ตั้งไว้`, { drugCount: n, supplyCount: sup });
     return;
   }
   if (manualPick()) {
     showNotice('wait', `✋ เลือกคิวเอง — ระบบแนะนำ <b>${escHtml(rule.name)}</b> (${escHtml(rule.prefix)})`);
-    openPick(p, { typeId: rule.typeId, reason: `💊 ยา ${n} รายการ` }, '', { drugCount: n });
+    openPick(p, { typeId: rule.typeId, reason: `💊 ยา ${n} รายการ${sup ? ` · 🩹 เวชภัณฑ์ ${sup} รายการ` : ''}` }, '', { drugCount: n, supplyCount: sup });
     return;
   }
-  showNotice('ok', `💊 ยา <b>${n}</b> รายการ → <b>${escHtml(rule.name)}</b> (${escHtml(rule.prefix)}) — กำลังออกคิว...`);
+  showNotice('ok', `💊 ยา <b>${n}</b> รายการ${supTxt} → <b>${escHtml(rule.name)}</b> (${escHtml(rule.prefix)}) — กำลังออกคิว...`);
   setTimeout(() => { if (currentPatient === p) getQueue(rule.typeId); }, 500);
 }
 
@@ -1577,7 +1590,7 @@ async function autoIssueByPay(p) {
     const recName = r.noDrug ? r.noDrug.name : rt ? rt.name : '';
     showNotice('wait', `✋ เลือกคิวเอง${recName ? ` — ระบบแนะนำ <b>${escHtml(recName)}</b>` : ''}`);
     openPick(p, r.noDrug ? { noDrug: true, reason: r.reason }
-      : { typeId: r.typeId, route: r.route, reason: `${r.reason || ''}${r.drugSize ? ` · ยา ${Number(r.drugCount) || 0} รายการ` : ''}` },
+      : { typeId: r.typeId, route: r.route, reason: `${r.reason || ''}${r.drugSize ? ` · ยา ${Number(r.drugCount) || 0} รายการ` : ''}${Number(r.supplyCount) > 0 ? ` · เวชภัณฑ์ ${Number(r.supplyCount)} รายการ` : ''}` },
       rt || r.noDrug ? '' : '⚠ ยังไม่ได้ตั้งค่าประเภทคิวที่ระบบเลือก', r);
     return;
   }
@@ -1588,7 +1601,7 @@ async function autoIssueByPay(p) {
   }
   const t = queueTypes.find(x => x.id === r.typeId);
   if (!t) { showNotice('warn', '⚠ ยังไม่ได้ตั้งค่าประเภทคิว — กรุณาเลือกประเภทคิวเอง'); return; }
-  showNotice('ok', `${r.route === 'cash' ? '💰' : '✓'} ${escHtml(r.reason)}${r.drugSize ? ` · 💊 ยา <b>${Number(r.drugCount) || 0}</b> รายการ` : ''} → <b>${escHtml(t.name)}</b> (${escHtml(t.prefix)}) — กำลังออกคิว...`);
+  showNotice('ok', `${r.route === 'cash' ? '💰' : '✓'} ${escHtml(r.reason)} · 💊 ยา <b>${Number(r.drugCount) || 0}</b> รายการ${Number(r.supplyCount) > 0 ? ` · 🩹 เวชภัณฑ์ <b>${Number(r.supplyCount)}</b> รายการ` : ''} → <b>${escHtml(t.name)}</b> (${escHtml(t.prefix)}) — กำลังออกคิว...`);
   setTimeout(() => { if (currentPatient === p) getQueue(t.id, r.route); }, 500);
 }
 
@@ -1640,7 +1653,7 @@ function pickChoices(r) {
       opd.filter(t => t.payRule === route && paySizeTypeInUse(pay, t))
         .sort((a, b) => (a.drugSize || '') > (b.drugSize || '') ? -1 : 1)   // ยาน้อย (S) before ยามาก (L)
         .forEach(t => out.push({ typeId: t.id, route, t }));
-    const pt = pay.ptOn && opd.find(t => t.payRule === 'pttype');
+    const pt = ptQueueUsed(pay) && opd.find(t => t.payRule === 'pttype');
     // สิทธิ queue: ไปการเงินทุกกรณี → cash; otherwise the route the charges gave (cash when unknown)
     if (pt) {
       const route = r && (r.route === 'cash' || r.route === 'free') ? r.route : 'cash';   // this patient's route (ไปการเงินทุกกรณี included)
@@ -1672,14 +1685,15 @@ function pickStatsHtml(p, r) {
   const sum = test => (items || []).filter(g => test(String(g.paidst || '').trim())).reduce((a, g) => a + (Number(g.total) || 0), 0);
   const cash = sum(c => cashC.includes(c)), debt = sum(c => debtC.includes(c));
   const other = sum(c => !cashC.includes(c) && !debtC.includes(c));
-  const drugN = r.drugCount ?? null;
+  const drugN = r.drugCount ?? null, supN = r.supplyCount ?? null;
+  const supSub = supN == null ? '' : Number(supN) > 0 ? `🩹 เวชภัณฑ์ ${Number(supN)} รายการ` : 'ไม่มีเวชภัณฑ์';
   const tile = (cls, lbl, val, sub) => `<div class="ps-tile ${cls}"><span>${lbl}</span><b>${val}</b>${sub ? `<small>${sub}</small>` : ''}</div>`;
   return `<div class="pick-stats">` +
     tile('pt', '🪪 สิทธิ', escHtml(r.pttypeName || p.pttypeName || '-')) +
     // ไม่มียา: said in words, in red — not a small 0
     (drugN != null && !(Number(drugN) > 0)
-      ? tile('drug none', '💊 จำนวนยา', 'ไม่มียา', 'ไม่มีรายการยาใน visit นี้')
-      : tile('drug', '💊 จำนวนยา', drugN == null ? '-' : `${Number(drugN)} <i>รายการ</i>`)) +
+      ? tile(Number(supN) > 0 ? 'drug' : 'drug none', '💊 จำนวนยา', 'ไม่มียา', Number(supN) > 0 ? supSub : 'ไม่มีรายการยาใน visit นี้')
+      : tile('drug', '💊 จำนวนยา', drugN == null ? '-' : `${Number(drugN)} <i>รายการ</i>`, supSub)) +
     tile(cash > 0 ? 'cash due' : 'cash', '💰 ยอดที่ต้องชำระ', !items ? '-' : cash > 0 ? `${baht(cash)} <i>บาท</i>` : 'ไม่มีค่าใช้จ่าย',
       items ? [debt > 0 ? `เบิกตามสิทธิ ${baht(debt)} บาท` : '', other > 0 ? `ไม่ระบุประเภท ${baht(other)} บาท` : ''].filter(Boolean).join(' · ') : '') +
     `</div>`;
@@ -1812,6 +1826,7 @@ function showVisitPick(d, body) {
     if (v.drugCount == null) tags.push('<span class="vp-tag no">💊 ตรวจสอบยาไม่ได้</span>');
     else if (v.drugCount > 0) tags.push(`<span class="vp-tag yes">💊 มียา ${v.drugCount} รายการ${v.drugPrice ? ' · ' + vpMoney(v.drugPrice) + ' บาท' : ''}</span>`);
     else tags.push('<span class="vp-tag no">💊 ไม่มียา</span>');
+    if (v.supplyCount > 0) tags.push(`<span class="vp-tag yes">🩹 มีเวชภัณฑ์ ${v.supplyCount} รายการ</span>`);
     if (v.due == null) tags.push('<span class="vp-tag no">💰 ตรวจสอบค่าใช้จ่ายไม่ได้</span>');
     else if (v.due > 0) tags.push(`<span class="vp-tag pay">💰 มีค่าใช้จ่าย ต้องชำระ ${vpMoney(v.due)} บาท</span>`);
     else tags.push('<span class="vp-tag no">💰 ไม่มียอดต้องชำระ</span>');
@@ -2045,6 +2060,11 @@ function syncDrugSplitUI() {
       (min > 1 ? ` · ยา 1${min > 2 ? '–' + (min - 1) : ''} รายการ → ใช้คิวแถวบน` : '') +
       ` · ยา 0 รายการ → ไม่ออกคิวห้องยา (ขึ้นหน้าต่างให้เลือกเอง / ยกเลิก${document.getElementById('payNoDrugOn')?.checked ? ' · หรือไปห้องการเงินตามที่ตั้งไว้' : ''})`;
 }
+// the สิทธิ queue (1 -) is handed out by ไปการเงินทุกกรณี (VIP) and by แยก Prefix
+function ptQueueUsed(pay) {
+  pay = pay || {};
+  return pay.ptOn === true || (pay.edcOn !== false && Array.isArray(pay.cashPttypes) && pay.cashPttypes.length > 0);
+}
 function syncPtUI() {
   const edcBox = document.getElementById('payEdcOn'), pt = document.getElementById('payPtOn').checked;
   // two independent switches, each with its own สิทธิ list:
@@ -2052,10 +2072,11 @@ function syncPtUI() {
   edcBox.disabled = false;
   const edc = edcBox.checked;
   document.getElementById('cashPtBody').style.display = edc ? '' : 'none';
-  document.getElementById('ptRouteNote').textContent = !pt ? ''
-    : '→ สิทธิในรายการด้านล่าง: ได้ Prefix นี้ แล้วเช็คค่าใช้จ่าย — มีค่าใช้จ่ายไปการเงิน · ไม่มีไม่ผ่านการเงิน' +
-      (edc ? ' (ถ้าเป็นสิทธิที่ไปการเงิน 100% ด้วย → ไปการเงินเสมอ)' : '');
-  document.getElementById('ptBody').style.display = pt ? '' : 'none';
+  const vip = edc && _cashPt.size > 0;
+  document.getElementById('ptRouteNote').textContent = [
+    vip ? '→ สิทธิที่ไปการเงิน 100% (VIP): ได้ Prefix นี้ และไปการเงินทุกเคส' : '',
+    pt ? '→ สิทธิในรายการด้านล่าง: ได้ Prefix นี้ แล้วเช็คค่าใช้จ่าย — มียอดต้องชำระ (paidst ต้องจ่ายเงิน) ไปการเงิน · ไม่มีไม่ผ่านการเงิน' : ''].filter(Boolean).join('\n');
+  document.getElementById('ptBody').style.display = pt || vip ? '' : 'none';
   document.getElementById('ptUnused').style.display = pt ? 'none' : '';
   renderCashPt();
 }
@@ -2128,13 +2149,13 @@ function renderCashPt() {
 }
 function addCashPt(i) {
   const p = _cashPtHits[i];
-  if (p) _cashPt.add(p.code);
+  if (p) { _cashPt.add(p.code); syncPtUI(); }
   document.getElementById('cashPtSearch').value = '';
   renderCashPt();
 }
-function clearCashPt() { _cashPt.clear(); renderCashPt(); }
+function clearCashPt() { _cashPt.clear(); syncPtUI(); }
 function untickCashPt(i) {
-  if (_cashPtPicked[i]) _cashPt.delete(_cashPtPicked[i].code);
+  if (_cashPtPicked[i]) { _cashPt.delete(_cashPtPicked[i].code); syncPtUI(); }
   renderCashPt();
 }
 // ── ไปการเงินตามหมวดค่าใช้จ่าย: income codes picked from HOSxP's income table ──
@@ -2338,7 +2359,7 @@ function renderCards() {
   // "ตามสิทธิ" → ไปการเงิน / ไม่ผ่านการเงิน (if the chosen mode has no types of its kind, show them all)
   const byIssueMode = queueTypes.filter(t => issueMode.mode === 'drug' ? !!t.drugRule
     : issueMode.mode === 'pay' ? !!t.payRule && (t.payRule === 'dept' ? issueMode.pay?.deptOn === true
-      : t.payRule === 'pttype' ? issueMode.pay?.ptOn === true : paySizeTypeInUse(issueMode.pay, t))
+      : t.payRule === 'pttype' ? ptQueueUsed(issueMode.pay) : paySizeTypeInUse(issueMode.pay, t))
     : !t.drugRule && !t.payRule);
   const filteredTypes = (byIssueMode.length ? byIssueMode : queueTypes).filter(t => {
     const m = t.forMode || 'both';

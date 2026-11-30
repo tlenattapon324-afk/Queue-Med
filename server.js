@@ -1890,7 +1890,10 @@ app.put('/api/sys/:sysId/issue-mode', requireSys, (req, res) => {
     pay[k + 'TypeId'] = Number(payIn[k + 'TypeId']) || null;
   }
   if (!Number.isInteger(pay.drugMax) || pay.drugMax < 1) pay.drugMax = pay.drugOn ? pay.drugMax : 3;
-  // ไปการเงินทุกกรณี (edcOn) and แยก Prefix (ptOn) are independent: a สิทธิ prefix without edcOn still checks the charges
+  // ไปการเงินทุกกรณี (edcOn) and แยก Prefix (ptOn) are independent: a สิทธิ prefix without edcOn still checks the charges.
+  // Both hand out the สิทธิ queue (ptPrefix, e.g. 1 -): ไปการเงินทุกกรณี = VIP → that queue + ไปการเงินเสมอ;
+  // แยก Prefix → that queue, ไปการเงิน only when there is something to pay
+  const ptUsed = pay.ptOn || (pay.edcOn && pay.cashPttypes.length > 0);
   const splitOn = route =>pay.drugOn && pay[route === 'cash' ? 'drugCash' : 'drugFree'];
   // role labels (left column in the settings window) — the call page shows them in "สถานะ"
   for (const k in PAY_LABEL_DEF) pay[k + 'Label'] = String(payIn[k + 'Label'] || '').trim().slice(0, 40) || PAY_LABEL_DEF[k];
@@ -1921,11 +1924,11 @@ app.put('/api/sys/:sysId/issue-mode', requireSys, (req, res) => {
       if ([pay.cashPrefix, pay.freePrefix].includes(pay.deptPrefix)) return bad('Prefix ของห้องตรวจต้องไม่ซ้ำกับคิวไปการเงิน / ไม่ผ่านการเงิน');
       if (!pay.deptCodes.length) return bad('ต้องติ๊กห้องตรวจอย่างน้อย 1 ห้อง');
     }
-    if (pay.ptOn) {
-      if (!pay.ptName) return bad('ต้องระบุชื่อคิวของสิทธิที่เลือก');
+    if (ptUsed) {
+      if (!pay.ptName) return bad('ต้องระบุชื่อคิวของสิทธิที่เลือก (ใช้กับ ไปการเงินทุกกรณี / แยก Prefix)');
       if (!PREFIX_RE.test(pay.ptPrefix)) return bad('Prefix ของสิทธิที่เลือกต้องเป็นตัวอักษร/ตัวเลข 1–3 ตัว (ลงท้าย - ได้)');
-      if (!pay.edcPttypes.length) return bad('แยก Prefix ตามสิทธิ: ต้องติ๊กสิทธิอย่างน้อย 1 สิทธิ');
     }
+    if (pay.ptOn && !pay.edcPttypes.length) return bad('แยก Prefix ตามสิทธิ: ต้องติ๊กสิทธิอย่างน้อย 1 สิทธิ');
     if (pay.drugOn) {
       if (!pay.drugCash && !pay.drugFree) return bad('แยกยาน้อย / ยามาก: ติ๊กอย่างน้อย 1 อย่าง (ไปการเงิน หรือ ไม่ผ่านการเงิน)');
       if (!Number.isInteger(pay.drugMax) || pay.drugMax < 1) return bad('จำนวนยาของ "ยาน้อย" ต้องเป็นตัวเลขตั้งแต่ 1 ขึ้นไป');
@@ -1940,7 +1943,7 @@ app.put('/api/sys/:sysId/issue-mode', requireSys, (req, res) => {
     // every prefix in use must be different (each one is its own running number)
     const used = [['cash', null, pay.cashPrefix], ['free', null, pay.freePrefix]].filter(u => u[2]).concat([
       ...(pay.deptOn ? [['dept', null, pay.deptPrefix]] : []),
-      ...(pay.ptOn ? [['pttype', null, pay.ptPrefix]] : []),
+      ...(ptUsed ? [['pttype', null, pay.ptPrefix]] : []),
       ...PAY_DRUG_SPLIT.filter(([, route]) => splitOn(route)).map(([k, route, size]) => [route, size, pay[k + 'Prefix']])]);
     for (const [i, [, , p]] of used.entries())
       if (used.findIndex(u => u[2] === p) !== i) return bad(`Prefix "${p}" ซ้ำกัน — ทุกคิวในโหมดนี้ต้องใช้ Prefix ไม่ซ้ำกัน`);
@@ -2013,7 +2016,7 @@ app.put('/api/sys/:sysId/issue-mode', requireSys, (req, res) => {
       pay.deptTypeId = null;
     }
     let pt = sys.queueTypes.find(x => x.payRule === 'pttype');
-    if (pay.ptOn) {
+    if (ptUsed) {
       if (!pt) {
         pt = { id: sys.nextTypeId++, name: pay.ptName, prefix: pay.ptPrefix, color: '#0891b2', forMode: 'opd', payRule: 'pttype' };
         sys.queueTypes.push(pt); initTypeState(sys, pt.id);
@@ -2050,7 +2053,7 @@ app.put('/api/sys/:sysId/issue-mode', requireSys, (req, res) => {
     setNote(byId(pay.cashTypeId), notes.cash);
     setNote(byId(pay.freeTypeId), notes.free);
     if (pay.deptOn) setNote(byId(pay.deptTypeId), notes.dept);
-    if (pay.ptOn)   setNote(byId(pay.ptTypeId), notes.pttype);
+    if (ptUsed)     setNote(byId(pay.ptTypeId), notes.pttype);
     // the "ไม่มียา" type lives in the cashier room; drop it from any room no longer chosen, unless used today
     for (const o of systems) {
       const os = getSys(o.id);
@@ -2183,7 +2186,7 @@ app.post('/api/sys/:sysId/pay-route', requireSys, async (req, res) => {
 async function payRouteFor(sysId, sys, vn) {
   const pay = sys.issueMode.pay || {};
   {
-    const [visit, items, drugRows] = await hosQuery([
+    const [visit, items, drugRows, supRows] = await hosQuery([
       [`SELECT o.pttype, pt.name AS pttype_name, o.main_dep, d.department AS main_dep_name
          FROM ovst o
          LEFT JOIN pttype pt ON pt.pttype = o.pttype
@@ -2199,6 +2202,8 @@ async function payRouteFor(sysId, sys, vn) {
          GROUP BY op.paidst, ps.name`, [vn]],
       // รายการยาไม่ซ้ำ — the same count as "ตามจำนวนยา" and the call page's "จำนวนยา" column
       [`SELECT COUNT(DISTINCT op.icode) AS n FROM opitemrece op WHERE op.vn = ? AND op.icode LIKE '1%'`, [vn]],
+      // เวชภัณฑ์ที่มิใช่ยา (income 05, icode 3…) — จ่ายที่ห้องยาเหมือนยา: a visit with only these still gets a pharmacy queue
+      [`SELECT COUNT(DISTINCT op.icode) AS n FROM opitemrece op WHERE op.vn = ? AND TRIM(op.income) = '05' AND op.icode NOT LIKE '1%'`, [vn]],
     ]);
     // หมวดค่าใช้จ่ายที่ติ๊ก (e.g. 17 ค่ายานอกบัญชียาหลักแห่งชาติ): ไปการเงินทุกเคส ไม่สนใจ paidst
     const incomeCodes = pay.incomeOn ? (pay.incomeCodes || []) : [];
@@ -2210,6 +2215,8 @@ async function payRouteFor(sysId, sys, vn) {
       incomeHits = rows.map(r => ({ code: String(r.income || '').trim(), name: String(r.name || '').trim(), n: Number(r.n) || 0 }));
     }
     const drugCount = Number((drugRows[0] || {}).n) || 0;
+    const supplyCount = Number((supRows[0] || {}).n) || 0;
+    const dispense = drugCount + supplyCount;   // something for the pharmacy to hand out
     if (!visit.length) return { success: false, message: 'ไม่พบ visit นี้ในฐานข้อมูล' };
     const pttype = String(visit[0].pttype || '').trim();
     const pttypeName = String(visit[0].pttype_name || '').trim() || pttype;
@@ -2235,14 +2242,15 @@ async function payRouteFor(sysId, sys, vn) {
     // nothing ordered yet (or nothing needed) — the kiosk asks staff to pick a type or not issue at all
     else if (!drugs && !services) { route = 'none'; reason = 'คนไข้ไม่มียาและค่าบริการ'; }
     else if (edc)             { route = 'cash'; reason = `สิทธิ ${pttypeName} ต้องไปการเงิน (รูดบัตร EDC / ชำระเงิน)${debt > 0 ? ` ${baht(debt)} บาท` : ''}`; }
-    else if (!drugs)          { route = 'cash'; reason = 'ไม่มีรายการยา'; }
+    else if (!drugs && !supplyCount) { route = 'cash'; reason = 'ไม่มีรายการยา'; }
     else                      { route = 'free'; reason = debt > 0 ? `ค่าใช้จ่ายเบิกตามสิทธิ ${pttypeName}` : 'ไม่มีค่าใช้จ่าย'; }
     // ห้องตรวจที่ติ๊ก: same route, but the ticket comes from the room's own queue type
     const mainDep = String(visit[0].main_dep || '').trim();
     const deptType = pay.deptOn && pay.deptTypeId && (pay.deptCodes || []).includes(mainDep)
       ? sys.queueTypes.find(t => t.id === pay.deptTypeId && t.payRule === 'dept') : null;
     // สิทธิที่ติ๊ก + แยก Prefix: same route, ticket from the สิทธิ queue (a ticked ห้องตรวจ comes first)
-    const ptType = !deptType && pay.ptOn && pay.ptTypeId && ptTicked
+    // ไปการเงินทุกกรณี (VIP): the สิทธิ queue as well, always to the cashier
+    const ptType = !deptType && pay.ptTypeId && ((pay.ptOn && ptTicked) || edc)
       ? sys.queueTypes.find(t => t.id === pay.ptTypeId && t.payRule === 'pttype') : null;
     const groupType = deptType || ptType;
     // แยกยาน้อย / ยามาก: same route, ticket from the matching size type (a ticked ห้องตรวจ keeps its own prefix)
@@ -2257,12 +2265,12 @@ async function payRouteFor(sysId, sys, vn) {
       if (!sizeType) drugSize = null;
     }
     // ไม่มียา แต่ต้องไปการเงิน → straight to the cashier room's line (no pharmacy queue at all)
-    const nd = route === 'cash' && drugCount === 0 ? noDrugTarget(sysId, sys) : null;
+    const nd = route === 'cash' && dispense === 0 ? noDrugTarget(sysId, sys) : null;
     const noDrug = nd ? { sysId: nd.sysId, name: (systems.find(x => x.id === nd.sysId) || {}).name || '', typeName: nd.type.name, prefix: nd.type.prefix } : null;
     // ห้องยาออกคิวให้เฉพาะคนไข้ที่มียา: ยา 0 รายการ never gets a pharmacy queue (not F / ไปการเงิน, not ยาน้อย) —
     // unless it is a ticked ห้องตรวจ (its own queue) or "ไม่มียา → ห้องการเงิน" is set up. The kiosk asks staff instead.
     let noDrugs = false;
-    if (drugCount === 0 && route === 'cash' && !deptType && !noDrug) {
+    if (dispense === 0 && route === 'cash' && !deptType && !noDrug) {
       noDrugs = true; route = 'none'; reason = `ไม่มีรายการยา · ${reason}`;
       drugSize = null; sizeType = null;
     }
@@ -2275,7 +2283,7 @@ async function payRouteFor(sysId, sys, vn) {
     const keepGroup = groupType && !noDrugs;   // a สิทธิ queue with 0 drugs is not issued either
     return { success: true, route, reason, noDrugs, typeId: keepGroup ? groupType.id : sizeType ? sizeType.id : (pay[route + 'TypeId'] || null),
       deptTypeId: keepGroup ? groupType.id : null,   // ห้องตรวจ or สิทธิ queue — the kiosk keeps its prefix either way
-      noDrug, drugCount, drugSize, mainDep, mainDepName: String(visit[0].main_dep_name || '').trim(), pttype, pttypeName, drugs, services, items: groups };
+      noDrug, drugCount, supplyCount, drugSize, mainDep, mainDepName: String(visit[0].main_dep_name || '').trim(), pttype, pttypeName, drugs, services, items: groups };
   }
 }
 
@@ -2364,9 +2372,10 @@ function flowPass(pharmId, pharm, display, info) {
   t.payRoute = route;
   t.routeLabel = routeLabelFor(pharm, route, t);
   if (Number.isFinite(info.drugCount)) t.drugCount = info.drugCount;
-  // a visit with no drugs has nothing to check — it is not stamped "ตรวจยาแล้ว"
+  if (Number.isFinite(info.supplyCount)) t.supplyCount = info.supplyCount || undefined;
+  // a visit with no drugs and no เวชภัณฑ์ has nothing to check — it is not stamped "ตรวจยาแล้ว"
   if (info.rxAt) t.rxCheckedAt = info.rxAt;
-  else if (t.drugCount !== 0 && !info.unchecked) t.rxCheckedAt = flowHhmm(Date.now());   // ถือว่าตรวจยาแล้ว (by hand)
+  else if ((t.drugCount !== 0 || t.supplyCount) && !info.unchecked) t.rxCheckedAt = flowHhmm(Date.now());   // ถือว่าตรวจยาแล้ว (by hand)
   if (route === 'cash') return flowToCashier(pharmId, pharm, w);
   const now = Date.now();
   Object.assign(t, { flow: 'ready', readyTs: now, readyAt: flowNow(), _ts: now });   // ใครพร้อมก่อน ได้ก่อน
@@ -2379,7 +2388,7 @@ function flowToCashier(pharmId, pharm, w) {
   const t = w.t;
   w.s.waiting.splice(w.i, 1);
   const me = systems.find(s => s.id === pharmId) || {};
-  const endsAtCashier = t.drugCount === 0 || undefined;   // nothing to dispense → the trip ends at the cashier
+  const endsAtCashier = (t.drugCount === 0 && !t.supplyCount) || undefined;   // nothing to dispense (ยา / เวชภัณฑ์) → the trip ends at the cashier
   // keeps the pharmacy's colour and type name, so the cashier's tabs, badges and board match the pharmacy's
   // parked: a queue staff parked (เก็บคิว) while it waited for the drug check arrives at the cashier as a normal
   // queue — the cashier's "เรียกคิวถัดไป" would otherwise skip it
@@ -2435,7 +2444,7 @@ function flowBack(pharmId, pharm, display, how, by, reason) {
       initTypeState(pharm, type.id);
       const now = Date.now();
       // paid before the drug check (การเงินเรียกแบบ manual) → back at "รอตรวจสอบยา" until HOSxP records the check
-      const unchecked = !away.rxCheckedAt && away.drugCount !== 0;
+      const unchecked = !away.rxCheckedAt && (away.drugCount !== 0 || !!away.supplyCount);
       const back = { ...away, typeId: type.id, typeName: type.name, color: type.color,
         flow: unchecked ? 'check' : 'ready', readyTs: unchecked ? undefined : now, readyAt: unchecked ? undefined : at, _ts: now,
         flowBack: { at, how, cashier: (systems.find(s => s.id === cashId) || {}).name || '' },
@@ -2471,7 +2480,7 @@ function flowView(sysId) {
       const im = pharm.issueMode || {}, pay = im.pay || {};
       if (im.mode !== 'pay') return false;
       if (t.payRule === 'dept')   return pay.deptOn === true && pay.deptRouteCheck !== false;
-      if (t.payRule === 'pttype') return pay.ptOn === true;
+      if (t.payRule === 'pttype') return pay.ptOn === true || (pay.edcOn !== false && (pay.cashPttypes || []).length > 0);
       // split on: ยาน้อย / ยามาก, plus the single ไปการเงิน queue when visits under the ยาน้อย minimum still get it
       if (t.payRule === 'cash') return pay.drugOn === true && pay.drugCash !== false
         ? (!!t.drugSize || (Number(pay.drugMin) || 0) > 1) : !t.drugSize;
@@ -2515,14 +2524,15 @@ async function flowTick() {
       const vns = [...new Set([...checks, ...(pharm.flowAway || [])].map(t => String(t.vn || '').trim()).filter(Boolean))].slice(0, 300);
       if (!vns.length) { emitFlow(pharmId); continue; }
       const ph = vns.map(() => '?').join(',');
-      let rx, rcpt, debt, drugs;
+      let rx, rcpt, debt, drugs, sups;
       const hadError = pharm.flowHos && !pharm.flowHos.ok;
       try {
-        [rx, rcpt, debt, drugs] = await hosQuery([
+        [rx, rcpt, debt, drugs, sups] = await hosQuery([
           [`SELECT vn, MAX(rx_dispenser_datetime) AS at FROM rx_dispenser_detail WHERE rx_dispenser_type_id = 3 AND vn IN (${ph}) GROUP BY vn`, vns],
           [`SELECT DISTINCT vn FROM rcpt_print WHERE vn IN (${ph}) AND COALESCE(status, '') <> 'ABORT'`, vns],
           [`SELECT DISTINCT vn FROM rcpt_debt  WHERE vn IN (${ph}) AND COALESCE(status, '') <> 'ABORT'`, vns],
           [`SELECT vn, COUNT(DISTINCT icode) AS n FROM opitemrece WHERE vn IN (${ph}) AND icode LIKE '1%' GROUP BY vn`, vns],
+          [`SELECT vn, COUNT(DISTINCT icode) AS n FROM opitemrece WHERE vn IN (${ph}) AND TRIM(income) = '05' AND icode NOT LIKE '1%' GROUP BY vn`, vns],
         ]);
         pharm.flowHos = { ok: true, at: flowNow() };
       } catch (err) {
@@ -2534,12 +2544,13 @@ async function flowTick() {
       const key = v => String(v).trim();
       const rxAt = new Map(rx.map(r => [key(r.vn), flowHhmm(r.at)]));
       const nDrugs = new Map(drugs.map(r => [key(r.vn), Number(r.n) || 0]));
+      const nSups = new Map((sups || []).map(r => [key(r.vn), Number(r.n) || 0]));
       const paid = new Map(debt.map(r => [key(r.vn), 'debt']));
       rcpt.forEach(r => paid.set(key(r.vn), 'receipt'));
       let changed = false;
       for (const t of checks) {
-        const vn = key(t.vn), n = nDrugs.get(vn) || 0;
-        if (!rxAt.has(vn) && n > 0) continue;   // drugs not checked yet
+        const vn = key(t.vn), n = nDrugs.get(vn) || 0, sup = nSups.get(vn) || 0;
+        if (!rxAt.has(vn) && (n > 0 || sup > 0)) continue;   // ยา / เวชภัณฑ์ not checked yet (both need the drug check)
         // checked → decide ไปการเงิน / ไม่ผ่านการเงิน again on the latest items (เช็คซ้ำตอนตรวจยาเสร็จ)
         let route = null, why = null;
         // (a ticket already here with 0 drugs that must pay — staff picked it, or its drugs were cancelled — still goes to the cashier)
@@ -2548,8 +2559,8 @@ async function flowTick() {
           if (r.success && (r.route === 'cash' || r.route === 'free')) route = r.route;
           else if (r.success && r.noDrugs) route = 'cash'; } catch {}
         // no drugs at all: only a visit that must pay moves on (to the cashier, where it ends) — anything else is left to staff
-        if (n === 0 && route !== 'cash' && !t.flowBack) continue;
-        if (flowPass(pharmId, pharm, t.display, { route, why, drugCount: n, rxAt: rxAt.get(vn) })) changed = true;
+        if (n === 0 && !sup && route !== 'cash' && !t.flowBack) continue;
+        if (flowPass(pharmId, pharm, t.display, { route, why, drugCount: n, supplyCount: sup, rxAt: rxAt.get(vn) })) changed = true;
       }
       for (const a of called) {
         const how = paid.get(key(a.vn));
@@ -2795,7 +2806,7 @@ async function visitChoices(rows, sysId) {
   const codes = (pay.cashCodes && pay.cashCodes.length ? pay.cashCodes : ['01', '03']).map(String);
   // each query on its own: a table this HOSxP does not have only blanks that detail
   const q = (sql, params) => hosQuery([[sql, params]]).then(r => r[0]).catch(e => { console.warn('[visit-pick]', e.message); return null; });
-  const [info, drugs, totals, dues, paid] = await Promise.all([
+  const [info, drugs, totals, dues, paid, sups] = await Promise.all([
     q(`SELECT o.vn, k.department, d.name AS doctor_name FROM ovst o
        LEFT JOIN kskdepartment k ON k.depcode = o.main_dep LEFT JOIN doctor d ON d.code = o.doctor
        WHERE o.vn IN (${ph(vns)})`, vns),
@@ -2804,10 +2815,12 @@ async function visitChoices(rows, sysId) {
     q(`SELECT vn, SUM(sum_price) AS total FROM opitemrece WHERE vn IN (${ph(vns)}) GROUP BY vn`, vns),
     q(`SELECT vn, SUM(sum_price) AS total FROM opitemrece WHERE vn IN (${ph(vns)}) AND paidst IN (${ph(codes)}) GROUP BY vn`, [...vns, ...codes]),
     q(`SELECT DISTINCT vn FROM rcpt_print WHERE vn IN (${ph(vns)}) AND COALESCE(status, '') <> 'ABORT'`, vns),
+    q(`SELECT vn, COUNT(DISTINCT icode) AS n FROM opitemrece WHERE vn IN (${ph(vns)}) AND TRIM(income) = '05' AND icode NOT LIKE '1%' GROUP BY vn`, vns),
   ]);
   const key = r => String(r.vn || '').trim();
   const money = v => Math.round((Number(v) || 0) * 100) / 100;
   const byVn = (list, f) => list ? new Map(list.map(r => [key(r), f(r)])) : null;
+  const supM = byVn(sups, r => Number(r.n) || 0);
   const infoM = byVn(info, r => r), totM = byVn(totals, r => money(r.total)), dueM = byVn(dues, r => money(r.total));
   const paidS = paid ? new Set(paid.map(key)) : null;
   const first = rows[0];
@@ -2826,6 +2839,7 @@ async function visitChoices(rows, sysId) {
         drugCount: dr ? new Set(dr.map(x => String(x.icode))).size : null,
         drugPrice: dr ? money(dr.reduce((a, x) => a + (Number(x.sum_price) || 0), 0)) : null,
         drugNames: names.slice(0, 6), drugMore: Math.max(0, names.length - 6),
+        supplyCount: supM ? (supM.get(vn) || 0) : null,
         total: totM ? (totM.get(vn) || 0) : null,
         due: dueM ? (dueM.get(vn) || 0) : null,
         paid: paidS ? paidS.has(vn) : null,
@@ -3066,8 +3080,16 @@ app.post('/api/patient-drugs', requireApiToken, async (req, res) => {
       await client.end();
       rows = result.rows;
     }
+    // เวชภัณฑ์ที่มิใช่ยา (income 05) — listed under the drugs; a HOSxP without the tables just shows none
+    let supplies = [];
+    try {
+      const [sr] = await hosQuery([[`SELECT COALESCE(n.name, s.name) AS name, op.qty, op.sum_price AS price FROM opitemrece op
+         LEFT JOIN nondrugitems n ON n.icode = op.icode LEFT JOIN s_drugitems s ON s.icode = op.icode
+         WHERE op.vn = ? AND TRIM(op.income) = '05' AND op.icode NOT LIKE '1%'`, [vn]]]);
+      supplies = sr.map(r => ({ name: String(r.name || '').trim() || null, qty: r.qty, price: r.price }));
+    } catch (e) { console.warn('[patient-drugs] supplies:', e.message); }
     res.json({
-      success: true,
+      success: true, supplies,
       items: rows.map(r => ({
         drugName: (r.drug_name || '').trim() || null,
         usage:    (r.usage_text || '').replace(/\s+/g, ' ').trim() || null,
@@ -3151,7 +3173,14 @@ app.post('/api/drug-counts', requireApiToken, async (req, res) => {
     // visits with no drug rows are absent from the result → 0
     const counts = Object.fromEntries(vns.map(v => [v, 0]));
     rows.forEach(r => { counts[String(r.vn).trim()] = Number(r.n) || 0; });
-    res.json({ success: true, counts });
+    let supplies = null;
+    try {
+      const [sr] = await hosQuery([[`SELECT vn, COUNT(DISTINCT icode) AS n FROM opitemrece WHERE vn IN (${vns.map(() => '?').join(',')})
+         AND TRIM(income) = '05' AND icode NOT LIKE '1%' GROUP BY vn`, vns]]);
+      supplies = Object.fromEntries(vns.map(v => [v, 0]));
+      sr.forEach(r => { supplies[String(r.vn).trim()] = Number(r.n) || 0; });
+    } catch (e) { console.warn('[drug-counts] supplies:', e.message); }
+    res.json({ success: true, counts, supplies });
   } catch (err) {
     res.json({ success: false, message: 'เกิดข้อผิดพลาด: ' + err.message });
   }
