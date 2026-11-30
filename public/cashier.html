@@ -759,7 +759,16 @@
     .flow-hos-ic{width:30px;height:30px;border-radius:50%;background:rgba(255,255,255,.18);display:grid;place-items:center;flex:none;
       font-size:1rem;animation:flHosPulse 1.6s ease-in-out infinite}
     @keyframes flHosPulse{0%,100%{box-shadow:0 0 0 0 rgba(255,255,255,.45)}50%{box-shadow:0 0 0 7px rgba(255,255,255,0)}}
-    .flow-hos[hidden],.flow-bar[hidden]{display:none}
+    .flow-hos[hidden],.flow-bar[hidden],.flow-paid[hidden]{display:none}
+    .flow-paid{display:flex;align-items:flex-start;gap:12px;padding:10px 16px;background:linear-gradient(90deg,#065f46,#047857 55%,#059669);
+      color:#fff;font-size:.86rem;line-height:1.45}
+    .flow-paid .flow-hos-ic{background:rgba(255,255,255,.2)}
+    .flow-paid-list{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
+    .flow-paid-item{display:inline-flex;align-items:center;gap:8px;background:#fff;color:#064e3b;border-radius:10px;padding:4px 6px 4px 10px;font-size:.82rem}
+    .flow-paid-item b{font-size:.95rem}
+    .flow-paid-item small{color:#047857}
+    .flow-paid-item button{border:none;background:#059669;color:#fff;border-radius:8px;padding:5px 10px;font:inherit;font-weight:700;cursor:pointer}
+    .flow-paid-item button:hover{background:#047857}
     .flow-hos b{font-weight:800}
     .fwd-flow-note{display:flex;gap:10px;align-items:flex-start;padding:10px 12px;border-radius:12px;font-size:.8rem;line-height:1.5;
       background:linear-gradient(180deg,#f5f3ff,#faf5ff);border:1px solid #ddd6fe;color:#4c1d95}
@@ -1111,6 +1120,7 @@
     <div class="call-pin" id="callPin" hidden></div>
     <div class="flow-hos" id="flowHos" hidden></div>
     <div class="flow-bar" id="flowBar" hidden></div>
+    <div class="flow-paid" id="flowPaid" hidden></div>
     <div class="wq-thead">
       <div class="wq-th"></div>
       <div class="wq-th">เลขคิว</div>
@@ -2021,6 +2031,29 @@ function cashDone() { return allServed.filter(t => t.flowDone && flTab(t)); }
 const flHowTag = how => how === 'receipt' ? '🧾 ใบเสร็จ' : how === 'debt' ? '📄 ใบแจ้งหนี้' : '✋ กดเอง';
 
 function selectLane(k) { flowLane = k; renderWaiting(); updateStats(); }
+// การเงิน: HOSxP already has the receipt / debt slip but the queue is still here (never called, or marked ไม่มา) —
+// the pharmacy can't call it until it is sent back
+let _paidSeen = null;
+function renderPaidStuck(role) {
+  const el = document.getElementById('flowPaid');
+  if (!el) return;
+  const list = role === 'cashier' ? ((flow && flow.cashier && flow.cashier.paidStuck) || []) : [];
+  el.hidden = !list.length;
+  const now = new Set(list.map(x => x.display));
+  if (_paidSeen) {
+    const fresh = list.filter(x => !_paidSeen.has(x.display));
+    if (fresh.length) toast(`🧾 ชำระแล้วใน HOSxP แต่คิวยังค้างที่การเงิน: ${fresh.map(x => x.display).join(', ')} — กด ↩ ส่งห้องยา`, 'ok');
+  }
+  _paidSeen = now;
+  if (!list.length) { el.innerHTML = ''; return; }
+  el.innerHTML = `<div class="flow-hos-ic">🧾</div><div><b>ชำระแล้วใน HOSxP แต่คิวยังค้างที่การเงิน ${list.length} คิว</b> — ห้องยาเรียกคิวเหล่านี้ไม่ได้จนกว่าจะส่งกลับ
+    <div class="flow-paid-list">${list.map(x => {
+      const ends = x.endsAtCashier;
+      return `<span class="flow-paid-item"><b style="color:${/^#[0-9a-f]{3,8}$/i.test(x.color || '') ? x.color : '#064e3b'}">${flEsc(x.display)}</b>
+        <small>${x.st === 'noshow' ? '✕ กดไม่มาไว้' : '🕐 ยังไม่ได้เรียก'} · ${x.how === 'receipt' ? 'ออกใบเสร็จแล้ว' : 'ออกใบแจ้งหนี้แล้ว'}${x.patientName ? ' · ' + flEsc(x.patientName) : ''}</small>
+        <button type="button" onclick="openFlowAct('paid','${flEsc(x.display)}')">${ends ? '✓ ปิดคิว' : '↩ ส่งห้องยา'}</button></span>`;
+    }).join('')}</div></div>`;
+}
 function renderFlowBar() {
   const bar = document.getElementById('flowBar'), hosEl = document.getElementById('flowHos');
   if (!bar) return;
@@ -2035,6 +2068,7 @@ function renderFlowBar() {
   if (!hosEl.hidden) hosEl.innerHTML = `<div class="flow-hos-ic">⚠</div><div><b>เชื่อมต่อ HOSxP ไม่ได้ ตั้งแต่ ${flEsc(flHm(h.since))} น.</b> — คิวไม่เดินเองชั่วคราว
     ${role === 'pharmacy' ? 'กด “⋯ ทำเอง” ที่คิวเพื่อเดินคิวต่อ' : 'กด “⋯ ทำเอง” ในช่อง “รอออกใบเสร็จ” เพื่อส่งคิวกลับห้องยา'} · ระบบจะเดินต่อเองเมื่อเชื่อมต่อได้
     <small>${flEsc(h.msg || '')}</small></div>`;
+  renderPaidStuck(role);
   if (!role) return;
   const opd = allWaiting.filter(t => (t.mode || 'opd') === 'opd' && flTab(t));
   let lanes, side;
@@ -2048,7 +2082,9 @@ function renderFlowBar() {
       { k: 'check', ic: '🔍', name: 'รอตรวจสอบยา', n: check.length, sub: check.length ? `รอนานสุด ${oldest} นาที` : 'ไม่มีคิวค้างตรวจ', warn: oldest >= 20 },
       { k: 'ready', ic: '💊', name: 'พร้อมจ่ายยา', n: ready.length, sub: back ? `กลับจากการเงิน ${back} คิว` : 'เรียกได้ทันที' },
       { k: 'away', ic: '💰', name: `อยู่ที่${flow.pharmacy.cashierName || 'การเงิน'}`, n: away.length,
-        sub: late ? `ยังไม่ออกใบเสร็จเกิน ${FL_LATE_MIN} นาที ${late} คิว` : `รอเรียก ${away.filter(a => a.at && a.at.st === 'waiting').length} · เรียกแล้ว ${away.filter(a => a.at && a.at.st === 'called').length}`, warn: late > 0 },
+        sub: away.some(a => a.paidHow && a.at && a.at.st !== 'called') ? `ชำระแล้วแต่ค้างที่การเงิน ${away.filter(a => a.paidHow && a.at && a.at.st !== 'called').length} คิว`
+          : late ? `ยังไม่ออกใบเสร็จเกิน ${FL_LATE_MIN} นาที ${late} คิว` : `รอเรียก ${away.filter(a => a.at && a.at.st === 'waiting').length} · เรียกแล้ว ${away.filter(a => a.at && a.at.st === 'called').length}`,
+        warn: late > 0 || away.some(a => a.paidHow && a.at && a.at.st !== 'called') },
     ];
     lanes.push(parkLane(opd), nsLane(), histLane());
     side = `ส่งไป / รับกลับจาก <b>${flEsc(flow.pharmacy.cashierName)}</b>`;
@@ -2223,6 +2259,8 @@ function flowRow(t, kind) {
       tags.push(m >= FL_LATE_MIN ? tag('fl-t-late', `⏳ ยังไม่ออกใบเสร็จ ${m} นาที`) : tag('fl-t-wait', '⏳ รอใบเสร็จ / ใบแจ้งหนี้'));
     } else if (a.st === 'noshow') tags.push(tag('fl-t-ns', '✕ ไม่มาที่การเงิน'));
     else tags.push(tag('fl-t-gone', 'ไม่พบในรายการการเงิน', 'อาจถูกลบที่การเงิน — กด ⋯ ทำเอง เพื่อรับกลับ'));
+    if (t.paidHow && a.st !== 'called') tags.push(tag('fl-t-late', `🧾 ${t.paidHow === 'receipt' ? 'ออกใบเสร็จแล้ว' : 'ออกใบแจ้งหนี้แล้ว'} · คิวยังค้างที่การเงิน`,
+      'ชำระแล้วใน HOSxP แต่การเงินยังไม่ได้เรียก / กดไม่มาไว้ — แจ้งการเงินให้ส่งกลับ หรือกด ⋯ ทำเอง'));
     if (t.endsAtCashier) tags.push(tag('fl-t-end', '■ ไม่มียา · จบที่การเงิน'));
     time = `<span class="wq-time">ส่ง ${flHm(t.sentAt)}</span>${flAgo(t.sentTs, '', 30)}`;
     act = `<button class="btn-fl-more" onclick="openFlowAct('paid','${t.display}')">⋯ ทำเอง</button>`;
@@ -2323,7 +2361,18 @@ function openFlowAct(kind, display) {
     document.getElementById('flmGo').textContent = t.endsAtCashier ? '✓ ยืนยัน' : '↩ ยืนยัน ส่งกลับห้องยา';
     // การเงิน, not called yet: say so; with a receipt / debt slip already in HOSxP the reason is filled in
     const notCalled = role === 'cashier' && allWaiting.some(x => x.display === display && x.flowFrom);
-    const paid = notCalled ? rcptOf(t) : null;
+    const inNs = role === 'cashier' && !notCalled && noShows.some(x => x.display === display && x.flowFrom);
+    const stuck = role === 'cashier' ? ((flow && flow.cashier && flow.cashier.paidStuck) || []).find(x => x.display === display) : null;
+    const paid = notCalled || inNs ? (rcptOf(t) || (stuck && stuck.how) || null) : null;
+    if (inNs) {
+      const ends = t.endsAtCashier || t.drugCount === 0;
+      document.getElementById('flmTitle').textContent = ends ? 'ปิดคิว (กดไม่มาไว้) · จบที่การเงิน' : 'ส่งกลับห้องยา (กดไม่มาไว้)';
+      document.getElementById('flmDesc').textContent = paid
+        ? `HOSxP มี${paid === 'receipt' ? 'ใบเสร็จ' : 'ใบแจ้งหนี้'}ของ visit นี้แล้ว — คนไข้ชำระแล้วแม้คิวถูกกดไม่มา · ${ends ? 'คิวนี้ไม่มียา จะปิดที่การเงิน' : 'คิวจะไปที่ “พร้อมจ่ายยา” ของห้องยาทันที'}`
+        : `ยังไม่พบใบเสร็จ / ใบแจ้งหนี้ใน HOSxP — ${ends ? 'ปิดคิว' : 'ส่งกลับห้องยา'}เมื่อแน่ใจว่าชำระแล้ว`;
+      if (paid) chips = [`${paid === 'receipt' ? 'ออกใบเสร็จ' : 'ออกใบแจ้งหนี้'}แล้ว (คิวถูกกดไม่มา)`, ...chips];
+      document.getElementById('flmGo').textContent = ends ? '✓ ปิดคิว' : '↩ ส่งกลับห้องยา';
+    }
     if (notCalled) {
       const ends = t.endsAtCashier || t.drugCount === 0;
       document.getElementById('flmTitle').textContent = ends ? 'ปิดคิวโดยไม่เรียก · จบที่การเงิน' : 'ส่งกลับห้องยาโดยไม่เรียก';

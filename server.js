@@ -2482,7 +2482,13 @@ function flowView(sysId) {
       .filter(t => inUse(getSys(id), t))
       .map(t => ({ prefix: t.prefix, name: t.name, color: t.color, payRule: t.payRule, drugSize: t.drugSize || null })))
       .filter(t => !seen.has(t.prefix) && seen.add(t.prefix));
-    v.cashier = { from: pharmacies.map(id => ({ id, name: name(id) })), types,
+    // ออกใบเสร็จ / ใบแจ้งหนี้แล้วใน HOSxP แต่คิวยังค้างที่นี่ (ยังไม่ได้เรียก หรือ กดไม่มา) — ห้องยาเรียกไม่ได้จนกว่าจะส่งกลับ
+    const paidStuck = pharmacies.flatMap(id => (getSys(id).flowAway || []).filter(a => a.paidHow).map(a => {
+      const at = awayStatus(sys, a.display);
+      return { display: a.display, prefix: a.prefix, color: a.color, patientName: a.patientName || '', hn: a.hn || '',
+        how: a.paidHow, st: at.st, since: a.paidSeenTs || null, endsAtCashier: !!a.endsAtCashier, pharmacy: name(id) };
+    })).filter(x => x.st === 'waiting' || x.st === 'noshow');
+    v.cashier = { from: pharmacies.map(id => ({ id, name: name(id) })), types, paidStuck,
       hos: pharmacies.map(id => getSys(id).flowHos).find(h => h && !h.ok) || getSys(pharmacies[0]).flowHos || null };
   }
   return v;
@@ -2548,6 +2554,12 @@ async function flowTick() {
       for (const a of called) {
         const how = paid.get(key(a.vn));
         if (how && flowBack(pharmId, pharm, a.display, how)) changed = true;
+      }
+      // paid in HOSxP but the cashier never called it (still waiting / marked ไม่มา): it can't come back by
+      // itself — both rooms are told (การเงิน: "ชำระแล้ว แต่คิวยังค้าง" with a one-click send back)
+      for (const a of pharm.flowAway || []) {
+        const how = a.vn ? paid.get(key(a.vn)) || undefined : undefined;
+        if (a.paidHow !== how) { a.paidHow = how; a.paidSeenTs = how ? Date.now() : undefined; changed = true; }
       }
       if (changed) { saveQueueState(pharmId, pharm); saveQueueState(cashId, cash); }
       emitFlow(pharmId);
