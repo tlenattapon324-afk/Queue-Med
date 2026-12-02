@@ -2319,10 +2319,12 @@ function sendBackBtn(t) {
 let _flowAct = null;
 function openFlowAct(kind, display) {
   const role = flowRole();
+  // ชำระแล้วแต่คิวยังค้าง (banner): the server's own record — found even when the cashier's lists no longer show it
+  const stuckOf = role === 'cashier' ? ((flow && flow.cashier && flow.cashier.paidStuck) || []).find(x => x.display === display) : null;
   const t = kind === 'check' || kind === 'ready' ? allWaiting.find(x => x.display === display)
     : role === 'pharmacy' ? (flow.pharmacy.away || []).find(x => x.display === display)
     : allServed.find(x => x.display === display && x.flowFrom && !x.flowDone) || allWaiting.find(x => x.display === display && x.flowFrom)
-      || noShows.find(x => x.display === display && x.flowFrom);
+      || noShows.find(x => x.display === display && x.flowFrom) || noShows.find(x => x.display === display) || stuckOf;
   if (!t) { toast('ไม่พบคิวนี้แล้ว — อาจเดินต่อไปแล้ว', 'err'); return; }
   _flowAct = { kind, display };
   const cashName = role === 'pharmacy' ? flow.pharmacy.cashierName || 'การเงิน' : 'การเงิน';
@@ -2361,8 +2363,8 @@ function openFlowAct(kind, display) {
     document.getElementById('flmGo').textContent = t.endsAtCashier ? '✓ ยืนยัน' : '↩ ยืนยัน ส่งกลับห้องยา';
     // การเงิน, not called yet: say so; with a receipt / debt slip already in HOSxP the reason is filled in
     const notCalled = role === 'cashier' && allWaiting.some(x => x.display === display && x.flowFrom);
-    const inNs = role === 'cashier' && !notCalled && noShows.some(x => x.display === display && x.flowFrom);
-    const stuck = role === 'cashier' ? ((flow && flow.cashier && flow.cashier.paidStuck) || []).find(x => x.display === display) : null;
+    const stuck = stuckOf;
+    const inNs = role === 'cashier' && !notCalled && (noShows.some(x => x.display === display) || !!(stuck && stuck.st === 'noshow'));
     const paid = notCalled || inNs ? (rcptOf(t) || (stuck && stuck.how) || null) : null;
     if (inNs) {
       const ends = t.endsAtCashier || (t.drugCount === 0 && !t.supplyCount);

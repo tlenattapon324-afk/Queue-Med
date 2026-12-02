@@ -819,13 +819,13 @@
       <div class="sf-row" style="border-top:1px solid #1e3a5f;margin-top:10px;padding-top:12px">
         <label class="sf-label">🔊 ความเร็วเสียงพูด</label>
         <div style="display:flex;align-items:center;gap:10px">
-          <input type="range" id="cfgSpeechRate" min="0.5" max="1.2" step="0.05" value="0.72"
+          <input type="range" id="cfgSpeechRate" min="0.3" max="2" step="0.05" value="0.72"
             style="flex:1;accent-color:#42a5f5;cursor:pointer"
             oninput="document.getElementById('cfgSpeechRateVal').textContent=parseFloat(this.value).toFixed(2)"/>
           <span id="cfgSpeechRateVal" style="font-size:.85rem;color:#ffd54f;min-width:32px;text-align:right">0.72</span>
         </div>
-        <div style="display:flex;justify-content:space-between;font-size:.68rem;color:#3a5a78;margin-top:3px">
-          <span>ช้า</span><span>ปกติ</span><span>เร็ว</span>
+        <div style="position:relative;display:flex;justify-content:space-between;font-size:.68rem;color:#3a5a78;margin-top:3px">
+          <span>ช้า 0.3</span><span style="position:absolute;left:41.2%;transform:translateX(-50%)">ปกติ 1.0</span><span>เร็ว 2.0</span>
         </div>
       </div>
       <div class="sf-row" style="border-top:1px solid #1e3a5f;margin-top:10px;padding-top:12px">
@@ -2985,7 +2985,7 @@ function applyCounterSettings() {
   const currentCfg = getCurrentCfg();
   currentCfg.columns      = Math.max(1, parseInt(document.getElementById('cfgColumns').value)    || 2);
   currentCfg.maxPerCounter= Math.max(1, parseInt(document.getElementById('cfgMaxPerCtr').value)  || 1);
-  currentCfg.speechRate   = Math.min(1.2, Math.max(0.5, parseFloat(document.getElementById('cfgSpeechRate').value) || 0.65));
+  currentCfg.speechRate   = Math.min(2, Math.max(0.3, parseFloat(document.getElementById('cfgSpeechRate').value) || 0.65));
   const numFsEl = document.getElementById('cfgNumFs');
   if (numFsEl) {
     currentCfg.custom = currentCfg.custom || {};
@@ -3531,7 +3531,7 @@ function nextAnnounce() {
 function announceText(num, ticket, prefix) {
   const head = sanitizeForSpeech(prefix === undefined ? sysAnnouncePrefix : prefix) || 'ขอเชิญ หมายเลข';
   const speak = sanitizeForSpeech(ticket.counterSpeak || '').replace(/^ที่\s*/, '');
-  if (speak) return `${head} ${num} ที่ ${speak}`;
+  if (speak) return `${head} ${num} ที่${speak}`;   // no space: "ที่ ช่อง…" made the voice pause
   const ctr = sanitizeForSpeech(ticket.counterName || '');
   return ctr ? `${head} ${num} ที่ช่องบริการ ${ctr}` : `${head} ${num}`;
 }

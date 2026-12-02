@@ -54,6 +54,8 @@
     .kpi b{font-size:2.3rem;font-weight:700;line-height:1.05;color:var(--ink);font-variant-numeric:tabular-nums}
     .kpi b i{font-style:normal;font-size:1rem;font-weight:500;color:var(--muted);margin-left:4px}
     .kpi small{font-size:.8rem;color:var(--muted)}
+    .kpi .kpi-2{margin-top:6px;padding-top:6px;border-top:1px dashed rgba(0,0,0,.15);display:flex;flex-direction:column;gap:2px}
+    .kpi .kpi-2 b{font-size:1.5rem}
     .k1{background:var(--ink);color:#fff}.k1 b,.k1 b i,.k1 small{color:#fff}
     .k2{background:var(--mint);color:var(--mint-ink)}
     .k3{background:var(--sky);color:var(--sky-ink)}
@@ -216,6 +218,11 @@
   </section>
 
   <section class="tile">
+    <div class="tile-h">สรุปตามสิทธิการรักษา<button class="xbtn" onclick="exByRight()" title="ตารางสรุปตามสิทธิการรักษาเป็น Excel">⬇ Excel</button></div>
+    <div style="overflow:auto"><table id="byRight"></table></div>
+  </section>
+
+  <section class="tile">
     <div class="tile-h">รายละเอียดรายคิว<button class="xbtn" onclick="exDetail()" title="รายละเอียดรายคิว (ตามคำค้นหา · ครบทุกคิว) เป็น Excel">⬇ Excel</button></div>
     <div class="detail-tools">
       <input id="search" placeholder="🔍 ค้นหาเลขคิว / HN / ชื่อ"/>
@@ -341,6 +348,9 @@ async function exportXlsx() {
   } finally { $('btnXlsx').disabled = false; $('btnXlsx').textContent = '⬇ Export Excel'; }
 }
 
+// ออกคิว → จ่ายยา (HOSxP rx_dispenser_type 4), minutes
+const hosTotal = r => r.issuedTs && r.rxDispenseTs && r.rxDispenseTs >= r.issuedTs ? Math.round((r.rxDispenseTs - r.issuedTs) / 600) / 100 : null;
+const maxOf = l => { l = l.filter(v => v != null); return l.length ? Math.max(...l) : null; };
 // ── render ──
 function render() {
   const rows = rowsNow();
@@ -349,15 +359,18 @@ function render() {
   const totals = rows.map(r => r.waitTotal).filter(v => v != null);
   const maxT = totals.length ? Math.max(...totals) : null;
   const within = totals.length ? Math.round(totals.filter(v => v <= 30).length / totals.length * 100) : null;
-  const kpi = (cls, lbl, val, unit, sub) => `<div class="kpi ${cls}"><span>${lbl}</span><b>${val}${unit ? `<i>${unit}</i>` : ''}</b>${sub ? `<small>${sub}</small>` : ''}</div>`;
+  const maxH = maxOf(rows.map(hosTotal)), aH = avg(rows.map(hosTotal));
+  const kpi = (cls, lbl, val, unit, sub, extra = '') => `<div class="kpi ${cls}"><span>${lbl}</span><b>${val}${unit ? `<i>${unit}</i>` : ''}</b>${sub ? `<small>${sub}</small>` : ''}${extra}</div>`;
   const mins = v => v == null ? '–' : v >= 60 ? fmtMin(v) : Math.round(v * 10) / 10;
   const unit = v => v == null || v >= 60 ? '' : 'นาที';
   $('kpis').innerHTML =
     kpi('k1', '🎫 จำนวนคิว', rows.length.toLocaleString(), 'คิว', `จ่ายยาแล้ว ${done.length.toLocaleString()} · ตรวจยาแล้ว ${chk.length.toLocaleString()}`) +
     kpi('k3', '🔍 เฉลี่ยรอตรวจยา', mins(aC), unit(aC), 'บันทึกใบสั่งยา → ตรวจยา (HOSxP)') +
     kpi('k4', '💊 เฉลี่ยรอจ่ายยา', mins(aD), unit(aD), 'ตรวจยา → จ่ายยา (HOSxP)') +
-    kpi('k5', '⏱ เฉลี่ยรวม', mins(aT), unit(aT), 'ออกคิว → เรียกจ่ายยา (คิว)') +
-    kpi('k6', '🐢 นานสุด', mins(maxT), unit(maxT), 'ออกคิว → เรียกจ่ายยา (คิว)') +
+    kpi('k5', '⏱ เฉลี่ยรวม', mins(aT), unit(aT), 'ออกคิว → เรียกจ่ายยา (คิว)',
+      `<div class="kpi-2"><b>${mins(aH)}${unit(aH) ? `<i>${unit(aH)}</i>` : ''}</b><small>ออกคิว → จ่ายยา (HOSxP)</small></div>`) +
+    kpi('k6', '🐢 นานสุด', mins(maxT), unit(maxT), 'ออกคิว → เรียกจ่ายยา (คิว)',
+      `<div class="kpi-2"><b>${mins(maxH)}${unit(maxH) ? `<i>${unit(maxH)}</i>` : ''}</b><small>ออกคิว → จ่ายยา (HOSxP)</small></div>`) +
     kpi('k2', '✅ จ่ายยาภายใน 30 นาที', within == null ? '–' : within, within == null ? '' : '%', `จาก ${totals.length.toLocaleString()} คิวที่จ่ายแล้ว`);
   $('flow').innerHTML =
     `<div class="st">📝<b>บันทึกใบสั่งยา</b><small>${rows.filter(r => r.rxRecordTs).length.toLocaleString()} คิว · HOSxP</small></div>` +
@@ -368,6 +381,7 @@ function render() {
   renderRxSteps(rows);
   renderCharts(rows);
   renderByType(rows);
+  renderByRight(rows);
   renderDetail();
 }
 
@@ -455,6 +469,39 @@ function renderByType(rows) {
       row('total', 'รวมทั้งหมด', rows) : '<tr><td colspan="8" class="empty">ไม่มีข้อมูล</td></tr>') + '</tbody>';
 }
 
+// สิทธิการรักษา (HOSxP ovst.pttype): คนไข้ = HN ไม่ซ้ำในแต่ละวัน · most patients first, total last
+function rightGroups(rows) {
+  const g = new Map();
+  rows.forEach(r => { const k = r.pttype || '';
+    const x = g.get(k) || { code: k, name: r.pttypeName || (k ? '' : 'ไม่พบสิทธิใน HOSxP'), list: [] }; x.list.push(r); g.set(k, x); });
+  const people = l => new Set(l.map(r => `${r.date}|${r.hn || r.display}`)).size;
+  const list = [...g.values()].map(x => ({ ...x, people: people(x.list) }))
+    .sort((a, b) => b.people - a.people || String(a.code).localeCompare(String(b.code), 'th', { numeric: true }));
+  return { list, total: { code: '', name: 'รวมทั้งหมด', list: rows, people: people(rows) } };
+}
+function renderByRight(rows) {
+  const { list, total } = rightGroups(rows);
+  const all = total.people || 1, maxP = Math.max(1, ...list.map(x => x.people));
+  const row = (cls, x) => { const a = avg(x.list.map(r => r.waitTotal));
+    return `<tr class="${cls}"><td>${cls ? esc(x.name) : `${x.code ? `<span class="pf" style="background:#e8ecf7;color:#26314f">${esc(x.code)}</span>` : ''}${esc(x.name || x.code)}`}</td>` +
+      `<td class="n">${x.people.toLocaleString()}${cls ? '' : `<span class="mini" style="width:${Math.round(x.people / maxP * 80)}px"></span>`}</td>` +
+      `<td class="n">${Math.round(x.people / all * 1000) / 10}%</td><td class="n">${x.list.length.toLocaleString()}</td>` +
+      `<td class="n">${x.list.filter(r => r.rxDispenseTs).length.toLocaleString()}</td><td class="n">${x.list.filter(r => r.calledTs).length.toLocaleString()}</td>` +
+      `<td class="n${a != null && a > SLOW ? ' slow' : ''}">${fmtMin(a)}</td></tr>`; };
+  $('byRight').innerHTML = `<thead><tr><th>สิทธิการรักษา</th><th class="n">จำนวนคนไข้<br><small>(HN ไม่ซ้ำต่อวัน)</small></th><th class="n">สัดส่วน</th><th class="n">จำนวนคิว</th>` +
+    `<th class="n">จ่ายยาแล้ว<br><small>(HOSxP)</small></th><th class="n">เรียกจ่ายยาแล้ว<br><small>(คิว)</small></th><th class="n">เฉลี่ยรวม (นาที)<br><small>(ออกคิว→เรียก คิว)</small></th></tr></thead><tbody>` +
+    (list.length ? list.map(x => row('', x)).join('') + row('total', total) : '<tr><td colspan="7" class="empty">ไม่มีข้อมูล</td></tr>') + '</tbody>';
+}
+function exByRight() {
+  const { list, total } = rightGroups(rowsNow()), all = total.people || 1;
+  const g = [...list, total];
+  sendXlsx('สรุปตามสิทธิ', { title: 'สรุปคนไข้ที่มารับบริการห้องยาตามสิทธิการรักษา', totals: [g.length - 1],
+    widths: [12, 40, 22, 12, 12, 20, 22, 28], center: [0, 2, 3, 4, 5, 6, 7],
+    header: ['รหัสสิทธิ', 'สิทธิการรักษา', 'จำนวนคนไข้ (HN ไม่ซ้ำต่อวัน)', 'สัดส่วน %', 'จำนวนคิว', 'จ่ายยาแล้ว (HOSxP)', 'เรียกจ่ายยาแล้ว (คิว)', 'เฉลี่ยรวม นาที (ออกคิว→เรียก)'],
+    rows: g.map(x => [x.code, x.name || x.code, x.people, Math.round(x.people / all * 1000) / 10, x.list.length,
+      x.list.filter(r => r.rxDispenseTs).length, x.list.filter(r => r.calledTs).length, r1(avg(x.list.map(r => r.waitTotal)))]) });
+}
+
 function renderDetail() {
   const q = $('search').value.trim().toLowerCase();
   const rows = rowsNow().filter(r => !q || `${r.display} ${r.hn} ${r.qn} ${r.name}`.toLowerCase().includes(q));
@@ -471,7 +518,8 @@ function renderDetail() {
     `<th title="เวลาที่ห้องนี้เรียกคิวนี้ครั้งล่าสุด">เรียกจ่ายยา<br><small>(คิว ล่าสุด)</small></th>` +
     `<th class="n" title="ตรวจยา (HOSxP) − บันทึกใบสั่งยา (HOSxP)">รอตรวจ<br><small>(บันทึก→ตรวจ HOSxP)</small></th>` +
     `<th class="n" title="จ่ายยา (HOSxP) − ตรวจยา (HOSxP)">รอจ่าย<br><small>(ตรวจ→จ่าย HOSxP)</small></th>` +
-    `<th class="n" title="เรียกจ่ายยา (คิว) − ออกคิว (คิว)">รวม นาที<br><small>(ออกคิว→เรียก)</small></th><th>สถานะ</th></tr></thead><tbody>` +
+    `<th class="n" title="เรียกจ่ายยา (คิว) − ออกคิว (คิว)">รวม นาที<br><small>(ออกคิว→เรียก)</small></th>` +
+    `<th class="n" title="จ่ายยา (HOSxP) − ออกคิว (คิว)">รวม นาที<br><small>(ออกคิว→จ่ายยา HOSxP)</small></th><th>สถานะ</th></tr></thead><tbody>` +
     (shown.map(r => { const by = i => r.rxStaff && r.rxStaff[i] ? ` title="${esc(r.rxStaff[i])}"` : '';
       return `<tr><td>${esc(r.date)}</td><td><span class="pf" style="background:${color(r.typeId)};color:${inkOn(color(r.typeId))}">${esc(r.display)}</span></td>` +
       `<td>${esc(r.typeName)}</td><td>${esc(r.hn)}</td><td>${esc(r.qn)}</td><td>${esc(r.name)}</td><td>${esc(r.issued)}</td>` +
@@ -479,8 +527,9 @@ function renderDetail() {
       `<td class="rx"${by(3)}>${esc(r.rxDispense) || '–'}</td><td>${esc(r.call1) || '–'}</td>` +
       `<td class="oth">${esc(r.otherIn) || '–'}</td><td class="oth">${esc(r.otherCall) || '–'}</td><td>${esc(r.called) || '–'}</td>` +
       `<td class="n">${fmtMin(r.waitCheck)}</td><td class="n">${fmtMin(r.waitDispense)}</td><td class="n${r.waitTotal > SLOW ? ' slow' : ''}">${fmtMin(r.waitTotal)}</td>` +
+      `<td class="n${hosTotal(r) > SLOW ? ' slow' : ''}">${fmtMin(hosTotal(r))}</td>` +
       `<td><span class="st-tag ${esc(r.status)}">${esc(ST[r.status] || r.status)}</span></td></tr>`; }).join('') ||
-      '<tr><td colspan="19" class="empty">ไม่มีข้อมูล</td></tr>') + '</tbody>';
+      '<tr><td colspan="20" class="empty">ไม่มีข้อมูล</td></tr>') + '</tbody>';
 }
 // การเงิน (for a pharmacy) / ห้องยา (for a cashier) — the room the same VN was sent to
 function OTHER() { return (data && data.otherLabel) || 'การเงิน'; }
@@ -532,7 +581,9 @@ function exSummary() {
       ['เฉลี่ยรอตรวจยา', r1(avg(rows.map(r => r.waitCheck))), 'นาที', 'บันทึกใบสั่งยา → ตรวจยา (HOSxP)'],
       ['เฉลี่ยรอจ่ายยา', r1(avg(rows.map(r => r.waitDispense))), 'นาที', 'ตรวจยา → จ่ายยา (HOSxP)'],
       ['เฉลี่ยรวม', r1(avg(tot)), 'นาที', 'ออกคิว → เรียกจ่ายยา (คิว)'],
+      ['เฉลี่ยรวม (จ่ายยา HOSxP)', r1(avg(rows.map(hosTotal))), 'นาที', 'ออกคิว → จ่ายยา (HOSxP rx_dispenser_type 4)'],
       ['นานสุด', tot.length ? r1(Math.max(...tot)) : '', 'นาที', 'ออกคิว → เรียกจ่ายยา (คิว)'],
+      ['นานสุด (จ่ายยา HOSxP)', maxOf(rows.map(hosTotal)) == null ? '' : r1(maxOf(rows.map(hosTotal))), 'นาที', 'ออกคิว → จ่ายยา (HOSxP rx_dispenser_type 4)'],
       ['เรียกจ่ายยาภายใน 30 นาที', within, '%', `จาก ${tot.length} คิวที่เรียกแล้ว`],
     ] });
 }
@@ -570,15 +621,15 @@ function exDetail() {
   const rows = rowsNow().filter(r => !q || `${r.display} ${r.hn} ${r.qn} ${r.name}`.toLowerCase().includes(q));
   const ST = { waiting: 'รอ', called: 'เรียกแล้ว', noshow: 'ไม่มา' };
   sendXlsx('รายละเอียดรายคิว', { title: 'รายละเอียดระยะเวลารอคอยรายคิว' + (q ? ` (ค้นหา: ${q})` : ''),
-    widths: [14, 12, 30, 14, 9, 32, 15, 24, 17, 18, 18, 20, 20, 20, 20, 32, 30, 28, 13, 30, 24, 28, 24],
-    center: [0, 1, 3, 4, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18],
+    widths: [14, 12, 30, 14, 9, 32, 15, 24, 17, 18, 18, 20, 20, 20, 20, 32, 30, 28, 30, 13, 30, 24, 28, 24],
+    center: [0, 1, 3, 4, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19],
     header: ['วันที่', 'เลขคิว', 'ประเภทคิว', 'HN', 'QN', 'ชื่อผู้รับบริการ', 'ออกคิว (คิว)', 'บันทึกใบสั่งยา (HOSxP)', 'จัดยา (HOSxP)', 'ตรวจยา (HOSxP)',
       'จ่ายยา (HOSxP)', 'เรียกครั้งแรก (คิว)', `${OTHER()} รับคิว (คิว)`, `${OTHER()} เรียก (คิว)`, 'เรียกจ่ายยา (คิว ล่าสุด)',
-      'รอตรวจยา นาที (บันทึก→ตรวจ HOSxP)', 'รอจ่ายยา นาที (ตรวจ→จ่าย HOSxP)', 'รวม นาที (ออกคิว→เรียก)', 'สถานะ',
+      'รอตรวจยา นาที (บันทึก→ตรวจ HOSxP)', 'รอจ่ายยา นาที (ตรวจ→จ่าย HOSxP)', 'รวม นาที (ออกคิว→เรียก)', 'รวม นาที (ออกคิว→จ่ายยา HOSxP)', 'สถานะ',
       'ผู้บันทึกใบสั่งยา (HOSxP)', 'ผู้จัดยา (HOSxP)', 'ผู้ตรวจสอบยา (HOSxP)', 'ผู้จ่ายยา (HOSxP)'],
     rows: rows.map(r => [r.date, r.display, r.typeName, r.hn, r.qn, r.name, r.issued, r.rxRecord, r.rxPrepare, r.rxCheck, r.rxDispense,
       r.call1, r.otherIn, r.otherCall, r.called,
-      r1(r.waitCheck), r1(r.waitDispense), r1(r.waitTotal), ST[r.status] || r.status, ...(r.rxStaff || ['', '', '', ''])]) });
+      r1(r.waitCheck), r1(r.waitDispense), r1(r.waitTotal), r1(hosTotal(r)), ST[r.status] || r.status, ...(r.rxStaff || ['', '', '', ''])]) });
 }
 // a chart as a PNG: title + range on top, white background, 2× for sharp print
 function chartPng(id, title) {

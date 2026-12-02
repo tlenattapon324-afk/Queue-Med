@@ -1650,7 +1650,7 @@ function renderCounters() {
       <div class="item-icon">🪟</div>
       <div class="item-info">
         <div class="i-name">${c.name}</div>
-        <div class="i-meta">ID: ${c.id} · 🔊 ${escHtml(c.speak ? 'ที่ ' + c.speak : 'ที่ช่องบริการ ' + c.name)}</div>
+        <div class="i-meta">ID: ${c.id} · 🔊 ${escHtml(c.speak ? 'ที่' + c.speak : 'ที่ช่องบริการ ' + c.name)}</div>
       </div>
       <div class="item-actions">
         <button class="btn-edit" onclick="openEditCounter(${c.id})">แก้ไข</button>
@@ -1681,12 +1681,12 @@ const annHead = () => speechClean(document.getElementById('annPrefix').value) ||
 function counterSpeakText() {
   const name  = document.getElementById('ecName').value.trim();
   const speak = speechClean(document.getElementById('ecSpeak').value).replace(/^ที่\s*/, '');
-  return speak ? `${annHead()} A 1 ที่ ${speak}` : `${annHead()} A 1 ที่ช่องบริการ ${speechClean(name)}`;
+  return speak ? `${annHead()} A 1 ที่${speak}` : `${annHead()} A 1 ที่ช่องบริการ ${speechClean(name)}`;
 }
 // opening words, saved per system with the other announcement settings (cashier-settings: announcePrefix)
 function prefixSampleText() {
   const c = counters[0];
-  return c && c.speak ? `${annHead()} A 1 ที่ ${speechClean(c.speak).replace(/^ที่\s*/, '')}`
+  return c && c.speak ? `${annHead()} A 1 ที่${speechClean(c.speak).replace(/^ที่\s*/, '')}`
                       : `${annHead()} A 1 ที่ช่องบริการ ${speechClean(c ? c.name : 'ช่อง 1')}`;
 }
 function updatePrefixPreview() {

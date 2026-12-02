@@ -975,6 +975,15 @@ async function waitReport(sysId, sys, from, to, trace) {
       calls.set(vn, c);
     });
   }
+  // สิทธิการรักษาของ visit (ovst.pttype) — the dashboard's "สรุปตามสิทธิการรักษา"
+  const rights = new Map();
+  for (let i = 0; i < vns.length; i += 500) {
+    const part = vns.slice(i, i + 500);
+    const pt = await run(`5. สิทธิการรักษาของ visit (ovst.pttype, VN ชุดที่ ${i / 500 + 1})`,
+      `SELECT o.vn, o.pttype, p.name AS pttype_name FROM ovst o LEFT JOIN pttype p ON p.pttype = o.pttype
+        WHERE o.vn IN (${part.map(() => '?').join(',')})`, part);
+    pt.forEach(r => rights.set(String(r.vn).trim(), { code: String(r.pttype || '').trim(), name: String(r.pttype_name || '').trim() }));
+  }
   // today: the last call of each queue from the day's call log (the table may have missed a call)
   const today = todayStr(), lastCall = new Map();
   for (const e of sys.calledLog || []) if (e.calledTs && !e.notCalled) lastCall.set(e.display, new Date(e.calledTs));
@@ -989,6 +998,7 @@ async function waitReport(sysId, sys, from, to, trace) {
     const st = steps.get(String(r.vn || '').trim()) || [{}, {}, {}, {}];
     const [rec, prep, , disp] = st.map(x => x.at || null), chk3 = st[2].at || null, chk = chk3;
     const cl = calls.get(String(r.vn || '').trim()) || {};
+    const right = rights.get(String(r.vn || '').trim()) || {};
     const call1 = cl.call1 || called, oIn = cl.oIn || null, oCall = cl.oCall || null;
     return { date,
       // first call in this room + when the partner room (การเงิน / ห้องยา) received and called the same VN
@@ -1001,6 +1011,7 @@ async function waitReport(sysId, sys, from, to, trace) {
       mRecPrep: minsBetween(rec, prep), mPrepCheck: minsBetween(prep, chk3), mRecCheck: minsBetween(rec, chk3),
       mCheckDisp: minsBetween(chk3, disp), mRecDisp: minsBetween(rec, disp), display: r.display, typeId: Number(r.type_id) || null, typeName: r.type_name || '', prefix: r.prefix || '',
       hn: r.hn || '', qn: r.qn || '', name: r.patient_name || '', status: r.status || '',
+      pttype: right.code || '', pttypeName: right.name || '',
       issued: issued ? hms(issued) : '', checked: chk ? hms(chk) : '', called: called ? hms(called) : '',
       issuedTs: issued ? +issued : null, checkedTs: chk ? +chk : null, calledTs: called ? +called : null,
       waitCheck: minsBetween(rec, chk), waitDispense: minsBetween(chk, disp), waitTotal: minsBetween(issued, called) };
@@ -2259,8 +2270,9 @@ async function payRouteFor(sysId, sys, vn) {
     // fewer drugs than the ยาน้อย minimum (e.g. 0) → no size: the route's single queue (แถวบน ไปการเงิน / ไม่ผ่านการเงิน)
     const drugMin = Number.isInteger(pay.drugMin) ? pay.drugMin : 0;   // settings saved before the minimum existed: as before
     if (!groupType && pay.drugOn && (route === 'cash' || route === 'free') && pay[route === 'cash' ? 'drugCash' : 'drugFree'] !== false
-        && drugCount >= drugMin) {
-      drugSize = drugCount <= pay.drugMax ? 'S' : 'L';
+        && dispense >= drugMin) {
+      // ยา + เวชภัณฑ์ (both handed out at the pharmacy): a visit with only เวชภัณฑ์ still gets ยาน้อย / ยามาก
+      drugSize = dispense <= pay.drugMax ? 'S' : 'L';
       sizeType = sys.queueTypes.find(t => t.id === pay[route + drugSize + 'TypeId'] && t.payRule === route && t.drugSize === drugSize) || null;
       if (!sizeType) drugSize = null;
     }
@@ -2405,7 +2417,7 @@ function flowBack(pharmId, pharm, display, how, by, reason) {
   const away = pharm.flowAway.splice(ai, 1)[0];
   const cashId = away.cashierSysId, cash = getSys(cashId);
   // it was on the cashier's "ไม่มา" list (sent back from there by hand): it leaves that list
-  const ni = cash ? (cash.noShows || []).findIndex(x => x.display === display && x.flowFrom) : -1;
+  const ni = cash ? (cash.noShows || []).findIndex(x => x.display === display) : -1;
   if (ni !== -1) {
     cash.noShows.splice(ni, 1);
     io.to('sys-' + cashId).emit('noshow_recalled', { display, noShows: cash.noShows.slice(0, 40) });
@@ -2626,6 +2638,11 @@ app.post('/api/sys/:sysId/flow-action', requireSys, (req, res) => {
     for (const s of Object.values(sys.state)) {
       const c = s.served.find(x => x.display === display && x.flowFrom) || s.waiting.find(x => x.display === display && x.flowFrom);
       if (c) { pharmId = c.flowFrom; break; }
+    }
+    // only on the cashier's ไม่มา list (or gone from its lists): find the pharmacy that sent it
+    if (pharmId === sysId) {
+      const from = flowPharmaciesOf(sysId).find(id => (getSys(id).flowAway || []).some(a => a.display === display));
+      if (from) pharmId = from;
     }
     const pharm = getSys(pharmId);
     const away = pharm && (pharm.flowAway || []).find(a => a.display === display);
