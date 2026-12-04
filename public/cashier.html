@@ -1884,7 +1884,7 @@ function tabTypesInUse() {
   const pay = issueMode.pay || {};
   const rule = cashierMode === 'ipd' ? t => !t.drugRule && !t.payRule   // the issue modes are OPD only
     : issueMode.mode === 'drug' ? t => !!t.drugRule
-    : issueMode.mode === 'pay'  ? t => !!t.payRule && (t.payRule === 'dept' ? pay.deptOn === true : t.payRule === 'pttype' ? (pay.ptOn === true || (pay.edcOn !== false && (pay.cashPttypes || []).length > 0))
+    : issueMode.mode === 'pay'  ? t => !!t.payRule && (t.payRule === 'dept' ? pay.deptOn === true : t.payRule === 'pttype' ? (pay.ptOn === true || (pay.edcOn !== false && (pay.cashPttypes || []).length > 0 && !(pay.drugOn === true && pay.drugCash !== false)))
         // แยกยาน้อย / ยามาก may be ticked for one money route only — the other keeps its single queue
         : (pay.drugOn === true && pay[t.payRule === 'cash' ? 'drugCash' : 'drugFree'] !== false) ? (!!t.drugSize || (Number(pay.drugMin) || 0) > 1) : !t.drugSize)
     : t => !t.drugRule && !t.payRule;

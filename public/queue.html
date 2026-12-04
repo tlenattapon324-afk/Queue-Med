@@ -2059,11 +2059,13 @@ function syncDrugSplitUI() {
     : `ยาน้อย ${min}–${max} รายการ · ยามาก ${max + 1} รายการขึ้นไป` +
       (min > 1 ? ` · ยา 1${min > 2 ? '–' + (min - 1) : ''} รายการ → ใช้คิวแถวบน` : '') +
       ` · ยา 0 รายการ → ไม่ออกคิวห้องยา (ขึ้นหน้าต่างให้เลือกเอง / ยกเลิก${document.getElementById('payNoDrugOn')?.checked ? ' · หรือไปห้องการเงินตามที่ตั้งไว้' : ''})`;
+  syncPtUI();   // the สิทธิ prefix row depends on the ไปการเงิน split
 }
-// the สิทธิ queue (1 -) is handed out by ไปการเงินทุกกรณี (VIP) and by แยก Prefix
+// the สิทธิ queue is handed out by แยก Prefix, and by ไปการเงินทุกกรณี (VIP) unless ไปการเงิน is split into
+// ยาน้อย / ยามาก (VIP สิทธิ then get those queues)
 function ptQueueUsed(pay) {
   pay = pay || {};
-  return pay.ptOn === true || (pay.edcOn !== false && Array.isArray(pay.cashPttypes) && pay.cashPttypes.length > 0);
+  return pay.ptOn === true || (pay.edcOn !== false && Array.isArray(pay.cashPttypes) && pay.cashPttypes.length > 0 && !paySplit(pay, 'cash'));
 }
 function syncPtUI() {
   const edcBox = document.getElementById('payEdcOn'), pt = document.getElementById('payPtOn').checked;
@@ -2072,9 +2074,13 @@ function syncPtUI() {
   edcBox.disabled = false;
   const edc = edcBox.checked;
   document.getElementById('cashPtBody').style.display = edc ? '' : 'none';
-  const vip = edc && _cashPt.size > 0;
+  const vipAny = edc && _cashPt.size > 0;
+  const split = document.getElementById('payDrugOn').checked && document.getElementById('payDrugCash').checked;
+  const vip = vipAny && !split;
   document.getElementById('ptRouteNote').textContent = [
     vip ? '→ สิทธิที่ไปการเงิน 100% (VIP): ได้ Prefix นี้ และไปการเงินทุกเคส' : '',
+    vipAny && split ? '→ สิทธิที่ไปการเงิน 100%: ไปการเงินทุกเคส ได้ Prefix ตาม การเงิน · ยาน้อย / ยามาก ด้านบน' +
+      (pt ? ' (ยกเว้นสิทธิที่อยู่ในรายการแยก Prefix ด้วย)' : '') : '',
     pt ? '→ สิทธิในรายการด้านล่าง: ได้ Prefix นี้ แล้วเช็คค่าใช้จ่าย — มียอดต้องชำระ (paidst ต้องจ่ายเงิน) ไปการเงิน · ไม่มีไม่ผ่านการเงิน' : ''].filter(Boolean).join('\n');
   document.getElementById('ptBody').style.display = pt || vip ? '' : 'none';
   document.getElementById('ptUnused').style.display = pt ? 'none' : '';

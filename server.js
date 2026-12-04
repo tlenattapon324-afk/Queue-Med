@@ -858,6 +858,11 @@ app.post('/api/sys/:sysId/get-serial', requireSys, (req, res) => {
 });
 
 // "ไม่มียา แต่ต้องไปการเงิน" set up and usable? → { sysId, sys, type } of the cashier room
+// ไปการเงินทุกกรณี (VIP) สิทธิ get the สิทธิ queue only while ไปการเงิน is one queue; split into ยาน้อย / ยามาก they follow the split
+function vipOwnQueue(pay) { return !(pay.drugOn === true && pay.drugCash !== false); }
+function ptQueueUsed(pay) {
+  return pay.ptOn === true || (pay.edcOn !== false && (pay.cashPttypes || []).length > 0 && vipOwnQueue(pay));
+}
 function noDrugTarget(srcSysId, srcSys) {
   const pay = (srcSys.issueMode && srcSys.issueMode.pay) || {};
   if (srcSys.issueMode.mode !== 'pay' || pay.noDrugOn !== true) return null;
@@ -1904,7 +1909,8 @@ app.put('/api/sys/:sysId/issue-mode', requireSys, (req, res) => {
   // ไปการเงินทุกกรณี (edcOn) and แยก Prefix (ptOn) are independent: a สิทธิ prefix without edcOn still checks the charges.
   // Both hand out the สิทธิ queue (ptPrefix, e.g. 1 -): ไปการเงินทุกกรณี = VIP → that queue + ไปการเงินเสมอ;
   // แยก Prefix → that queue, ไปการเงิน only when there is something to pay
-  const ptUsed = pay.ptOn || (pay.edcOn && pay.cashPttypes.length > 0);
+  // — except while ไปการเงิน is split into ยาน้อย / ยามาก: VIP สิทธิ then take those queues (still ไปการเงินเสมอ)
+  const ptUsed = ptQueueUsed(pay);
   const splitOn = route =>pay.drugOn && pay[route === 'cash' ? 'drugCash' : 'drugFree'];
   // role labels (left column in the settings window) — the call page shows them in "สถานะ"
   for (const k in PAY_LABEL_DEF) pay[k + 'Label'] = String(payIn[k + 'Label'] || '').trim().slice(0, 40) || PAY_LABEL_DEF[k];
@@ -1917,7 +1923,10 @@ app.put('/api/sys/:sysId/issue-mode', requireSys, (req, res) => {
       if (!baseUsed(k)) {
         // unused: a blank prefix is fine (the name may stay); one that is filled in must still be valid
         if (pay[k + 'Prefix'] && !PREFIX_RE.test(pay[k + 'Prefix'])) return bad(`Prefix ของคิว "${lbl}" ต้องเป็นตัวอักษร/ตัวเลข 1–3 ตัว (ลงท้าย - ได้) หรือเว้นว่าง`);
-        if (!pay[k + 'Prefix']) pay[k + 'Name'] = pay[k + 'Name'] || '';
+        // its prefix may move to a queue that does issue (e.g. 2 - to ยามาก): the unused row gives it up
+        const p = pay[k + 'Prefix'];
+        if (p && (PAY_DRUG_SPLIT.some(([d, route]) => splitOn(route) && pay[d + 'Prefix'] === p) ||
+          (ptUsed && pay.ptPrefix === p) || (pay.deptOn && pay.deptPrefix === p))) pay[k + 'Prefix'] = '';
         continue;
       }
       // still issuing: say why it cannot be blank
@@ -2051,6 +2060,7 @@ app.put('/api/sys/:sysId/issue-mode', requireSys, (req, res) => {
         old.prefix = '';
       }
     }
+    if (retiring.length) saveQueueState(sysId, sys);   // the carried numbers survive a restart before the next ticket
     // ข้อความบนบัตรคิว typed under each row — kept on the queue type (the same note ตั้งค่า → ประเภทคิว edits);
     // a row not sent leaves its note as it is, an empty one removes it
     const notes = payIn.slipNotes && typeof payIn.slipNotes === 'object' ? payIn.slipNotes : {};
@@ -2260,8 +2270,9 @@ async function payRouteFor(sysId, sys, vn) {
     const deptType = pay.deptOn && pay.deptTypeId && (pay.deptCodes || []).includes(mainDep)
       ? sys.queueTypes.find(t => t.id === pay.deptTypeId && t.payRule === 'dept') : null;
     // สิทธิที่ติ๊ก + แยก Prefix: same route, ticket from the สิทธิ queue (a ticked ห้องตรวจ comes first)
-    // ไปการเงินทุกกรณี (VIP): the สิทธิ queue as well, always to the cashier
-    const ptType = !deptType && pay.ptTypeId && ((pay.ptOn && ptTicked) || edc)
+    // ไปการเงินทุกกรณี (VIP): the สิทธิ queue as well, always to the cashier — unless ไปการเงิน is split into
+    // ยาน้อย / ยามาก, which the VIP สิทธิ then follow (route stays cash)
+    const ptType = !deptType && pay.ptTypeId && ((pay.ptOn && ptTicked) || (edc && vipOwnQueue(pay)))
       ? sys.queueTypes.find(t => t.id === pay.ptTypeId && t.payRule === 'pttype') : null;
     const groupType = deptType || ptType;
     // แยกยาน้อย / ยามาก: same route, ticket from the matching size type (a ticked ห้องตรวจ keeps its own prefix)
@@ -2492,7 +2503,7 @@ function flowView(sysId) {
       const im = pharm.issueMode || {}, pay = im.pay || {};
       if (im.mode !== 'pay') return false;
       if (t.payRule === 'dept')   return pay.deptOn === true && pay.deptRouteCheck !== false;
-      if (t.payRule === 'pttype') return pay.ptOn === true || (pay.edcOn !== false && (pay.cashPttypes || []).length > 0);
+      if (t.payRule === 'pttype') return ptQueueUsed(pay);
       // split on: ยาน้อย / ยามาก, plus the single ไปการเงิน queue when visits under the ยาน้อย minimum still get it
       if (t.payRule === 'cash') return pay.drugOn === true && pay.drugCash !== false
         ? (!!t.drugSize || (Number(pay.drugMin) || 0) > 1) : !t.drugSize;
