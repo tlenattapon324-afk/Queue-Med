@@ -9,6 +9,20 @@ const { exec } = require('child_process');
 const { printSlip, listPrinters } = require('./slip-print');
 const { createTts } = require('./tts-voice');
 
+// A HOSxP connection that drops (DB restart, network blip) emits 'error' on the
+// pg Client. Without a listener Node treats it as fatal and the whole queue
+// server exits, so give every Client a listener that only logs it.
+{
+  const pg = require('pg');
+  const BaseClient = pg.Client;
+  pg.Client = class extends BaseClient {
+    constructor(...args) {
+      super(...args);
+      this.on('error', err => console.error('[HOSxP] การเชื่อมต่อฐานข้อมูลหลุด:', err.message));
+    }
+  };
+}
+
 const app    = express();
 const server = http.createServer(app);
 const io     = new Server(server);
@@ -858,6 +872,15 @@ app.post('/api/sys/:sysId/get-serial', requireSys, (req, res) => {
 });
 
 // "ไม่มียา แต่ต้องไปการเงิน" set up and usable? → { sysId, sys, type } of the cashier room
+// แยก Prefix ตามห้องตรวจ: several groups, each its own name / prefix / ห้องตรวจ and queue type (payRule 'dept').
+// Settings saved before groups existed hold one group in deptName / deptPrefix / deptCodes / deptTypeId.
+function deptGroupsOf(pay) {
+  pay = pay || {};
+  if (Array.isArray(pay.deptGroups)) return pay.deptGroups;
+  return pay.deptName || pay.deptPrefix || (pay.deptCodes || []).length
+    ? [{ name: pay.deptName || '', prefix: pay.deptPrefix || '', codes: pay.deptCodes || [], typeId: pay.deptTypeId || null }] : [];
+}
+const deptTypeIds = pay => deptGroupsOf(pay).map(g => g.typeId).filter(Boolean);
 // ไปการเงินทุกกรณี (VIP) สิทธิ get the สิทธิ queue only while ไปการเงิน is one queue; split into ยาน้อย / ยามาก they follow the split
 function vipOwnQueue(pay) { return !(pay.drugOn === true && pay.drugCash !== false); }
 function ptQueueUsed(pay) {
@@ -1883,6 +1906,8 @@ app.put('/api/sys/:sysId/issue-mode', requireSys, (req, res) => {
     deptRouteCheck: payIn.deptRouteCheck !== false,
     deptOn: payIn.deptOn === true, deptName: String(payIn.deptName || '').trim(), deptPrefix: normPrefix(payIn.deptPrefix),
     deptCodes: codes(payIn.deptCodes), deptTypeId: Number(payIn.deptTypeId) || null,
+    deptGroups: deptGroupsOf(payIn).map(g => ({ name: String(g.name || '').trim(), prefix: normPrefix(g.prefix), codes: codes(g.codes),
+      typeId: Number(g.typeId) || null, ...(g.note !== undefined ? { note: g.note } : {}) })),
     // the ticked สิทธิ (edcPttypes) can: send to the cashier for EDC (older settings: on) and/or get their own prefix
     edcOn: payIn.edcOn !== false,
     // หมวดค่าใช้จ่ายที่ติ๊ก (opitemrece.income): any item of the visit in it → ไปการเงิน, whatever its paidst
@@ -1906,6 +1931,13 @@ app.put('/api/sys/:sysId/issue-mode', requireSys, (req, res) => {
     pay[k + 'TypeId'] = Number(payIn[k + 'TypeId']) || null;
   }
   if (!Number.isInteger(pay.drugMax) || pay.drugMax < 1) pay.drugMax = pay.drugOn ? pay.drugMax : 3;
+  // a group may only claim one of this room's ห้องตรวจ types, once
+  { const seenIds = new Set();
+    for (const g of pay.deptGroups) {
+      if (g.typeId && (seenIds.has(g.typeId) || !sys.queueTypes.some(t => t.id === g.typeId && t.payRule === 'dept'))) g.typeId = null;
+      if (g.typeId) seenIds.add(g.typeId);
+    } }
+  const deptPrefixes = pay.deptOn ? pay.deptGroups.map(g => g.prefix) : [];
   // ไปการเงินทุกกรณี (edcOn) and แยก Prefix (ptOn) are independent: a สิทธิ prefix without edcOn still checks the charges.
   // Both hand out the สิทธิ queue (ptPrefix, e.g. 1 -): ไปการเงินทุกกรณี = VIP → that queue + ไปการเงินเสมอ;
   // แยก Prefix → that queue, ไปการเงิน only when there is something to pay
@@ -1926,7 +1958,7 @@ app.put('/api/sys/:sysId/issue-mode', requireSys, (req, res) => {
         // its prefix may move to a queue that does issue (e.g. 2 - to ยามาก): the unused row gives it up
         const p = pay[k + 'Prefix'];
         if (p && (PAY_DRUG_SPLIT.some(([d, route]) => splitOn(route) && pay[d + 'Prefix'] === p) ||
-          (ptUsed && pay.ptPrefix === p) || (pay.deptOn && pay.deptPrefix === p))) pay[k + 'Prefix'] = '';
+          (ptUsed && pay.ptPrefix === p) || deptPrefixes.includes(p))) pay[k + 'Prefix'] = '';
         continue;
       }
       // still issuing: say why it cannot be blank
@@ -1939,10 +1971,19 @@ app.put('/api/sys/:sysId/issue-mode', requireSys, (req, res) => {
     if (!pay.cashCodes.length) return bad('ต้องระบุรหัสการชำระเงินที่ "ต้องจ่ายเงิน" อย่างน้อย 1 รหัส');
     if (pay.incomeOn && !pay.incomeCodes.length) return bad('ไปการเงินตามหมวดค่าใช้จ่าย: ต้องเลือกหมวด (income) อย่างน้อย 1 หมวด');
     if (pay.deptOn) {
-      if (!pay.deptName) return bad('ต้องระบุชื่อคิวของห้องตรวจ');
-      if (!PREFIX_RE.test(pay.deptPrefix)) return bad('Prefix ของห้องตรวจต้องเป็นตัวอักษร/ตัวเลข 1–3 ตัว (ลงท้าย - ได้)');
-      if ([pay.cashPrefix, pay.freePrefix].includes(pay.deptPrefix)) return bad('Prefix ของห้องตรวจต้องไม่ซ้ำกับคิวไปการเงิน / ไม่ผ่านการเงิน');
-      if (!pay.deptCodes.length) return bad('ต้องติ๊กห้องตรวจอย่างน้อย 1 ห้อง');
+      if (!pay.deptGroups.length) return bad('แยก Prefix ตามห้องตรวจ: ต้องมีอย่างน้อย 1 กลุ่ม');
+      const owner = new Map();
+      for (const [i, g] of pay.deptGroups.entries()) {
+        const n = pay.deptGroups.length > 1 ? ` (กลุ่มที่ ${i + 1}${g.name ? ' ' + g.name : ''})` : '';
+        if (!g.name) return bad(`ต้องระบุชื่อคิวของห้องตรวจ${n}`);
+        if (!PREFIX_RE.test(g.prefix)) return bad(`Prefix ของห้องตรวจ${n} ต้องเป็นตัวอักษร/ตัวเลข 1–3 ตัว (ลงท้าย - ได้)`);
+        if ([pay.cashPrefix, pay.freePrefix].includes(g.prefix)) return bad(`Prefix ของห้องตรวจ${n} ต้องไม่ซ้ำกับคิวไปการเงิน / ไม่ผ่านการเงิน`);
+        if (!g.codes.length) return bad(`ต้องติ๊กห้องตรวจอย่างน้อย 1 ห้อง${n}`);
+        for (const c of g.codes) {
+          if (owner.has(c)) return bad(`ห้องตรวจรหัส ${c} ถูกเลือกไว้ใน 2 กลุ่ม (${owner.get(c)} และ ${g.name}) — 1 ห้องอยู่ได้กลุ่มเดียว`);
+          owner.set(c, g.name);
+        }
+      }
     }
     if (ptUsed) {
       if (!pay.ptName) return bad('ต้องระบุชื่อคิวของสิทธิที่เลือก (ใช้กับ ไปการเงินทุกกรณี / แยก Prefix)');
@@ -1962,7 +2003,7 @@ app.put('/api/sys/:sysId/issue-mode', requireSys, (req, res) => {
     }
     // every prefix in use must be different (each one is its own running number)
     const used = [['cash', null, pay.cashPrefix], ['free', null, pay.freePrefix]].filter(u => u[2]).concat([
-      ...(pay.deptOn ? [['dept', null, pay.deptPrefix]] : []),
+      ...deptPrefixes.map(p => ['dept', null, p]),
       ...(ptUsed ? [['pttype', null, pay.ptPrefix]] : []),
       ...PAY_DRUG_SPLIT.filter(([, route]) => splitOn(route)).map(([k, route, size]) => [route, size, pay[k + 'Prefix']])]);
     for (const [i, [, , p]] of used.entries())
@@ -1973,8 +2014,9 @@ app.put('/api/sys/:sysId/issue-mode', requireSys, (req, res) => {
     // a pay queue that issues nothing after this save (switched off / blank top row) gives its prefix up — even if
     // today's tickets keep the type; its running number moves with the prefix (below), so no number repeats
     const others = sys.queueTypes.filter(t => !t.payRule);
-    const retiring = sys.queueTypes.filter(t => t.payRule && t.prefix &&
-      !used.some(([kind, size]) => t.payRule === kind && (t.drugSize || null) === size));
+    const retiring = sys.queueTypes.filter(t => t.payRule && t.prefix && (t.payRule === 'dept'
+      ? !(pay.deptOn && pay.deptGroups.some(g => g.typeId === t.id))   // a ห้องตรวจ group that was removed
+      : !used.some(([kind, size]) => t.payRule === kind && (t.drugSize || null) === size)));
     for (const [, , p] of used) {
       const clash = others.find(t => t.prefix === p);
       if (clash) return bad(`Prefix "${p}" ซ้ำกับประเภทคิว "${clash.name}" — เลือก prefix อื่น`);
@@ -2021,20 +2063,28 @@ app.put('/api/sys/:sysId/issue-mode', requireSys, (req, res) => {
       if (prefix) t.prefix = prefix;
       pay[kind + 'TypeId'] = t.id;
     }
-    let dt = sys.queueTypes.find(x => x.payRule === 'dept');
-    if (pay.deptOn) {
+    // one queue type per ห้องตรวจ group; a group without one takes a free ห้องตรวจ type (older settings) or a new one
+    const DEPT_COLORS = ['#5c6bc0', '#8e24aa', '#00897b', '#c0ca33', '#6d4c41', '#d81b60'];
+    if (pay.deptOn) for (const [i, g] of pay.deptGroups.entries()) {
+      let dt = g.typeId && sys.queueTypes.find(x => x.id === g.typeId);
+      if (!dt) dt = sys.queueTypes.find(x => x.payRule === 'dept' && !pay.deptGroups.some(o => o.typeId === x.id));
       if (!dt) {
-        dt = { id: sys.nextTypeId++, name: pay.deptName, prefix: pay.deptPrefix, color: '#5c6bc0', forMode: 'opd', payRule: 'dept' };
+        dt = { id: sys.nextTypeId++, name: g.name, prefix: g.prefix, color: DEPT_COLORS[i % DEPT_COLORS.length], forMode: 'opd', payRule: 'dept' };
         sys.queueTypes.push(dt); initTypeState(sys, dt.id);
       }
-      dt.name = pay.deptName; dt.prefix = pay.deptPrefix;
-      pay.deptTypeId = dt.id;
-    } else if (dt && !(sys.state[dt.id]?.waiting || []).length && !(sys.state[dt.id]?.served || []).length) {
-      // switched off: drop the type, unless today's tickets still use it (its numbering must not restart)
+      dt.name = g.name; dt.prefix = g.prefix;
+      g.typeId = dt.id;
+    }
+    // ห้องตรวจ types no group uses any more: dropped, unless today's tickets still use them (numbering must not restart)
+    for (const dt of sys.queueTypes.filter(x => x.payRule === 'dept' && !(pay.deptOn && pay.deptGroups.some(g => g.typeId === x.id)))) {
+      if ((sys.state[dt.id]?.waiting || []).length || (sys.state[dt.id]?.served || []).length) continue;
       sys.queueTypes = sys.queueTypes.filter(x => x !== dt);
       delete sys.state[dt.id];
-      pay.deptTypeId = null;
     }
+    // the first group also fills the single-group fields (read by older pages)
+    const g0 = pay.deptOn ? pay.deptGroups[0] : null;
+    pay.deptTypeId = g0 ? g0.typeId : null;
+    if (g0) Object.assign(pay, { deptName: g0.name, deptPrefix: g0.prefix, deptCodes: g0.codes });
     let pt = sys.queueTypes.find(x => x.payRule === 'pttype');
     if (ptUsed) {
       if (!pt) {
@@ -2073,7 +2123,10 @@ app.put('/api/sys/:sysId/issue-mode', requireSys, (req, res) => {
     for (const [k] of PAY_DRUG_SPLIT) setNote(byId(pay[k + 'TypeId']), notes[k]);
     setNote(byId(pay.cashTypeId), notes.cash);
     setNote(byId(pay.freeTypeId), notes.free);
-    if (pay.deptOn) setNote(byId(pay.deptTypeId), notes.dept);
+    if (pay.deptOn) pay.deptGroups.forEach((g, i) => {
+      setNote(byId(g.typeId), g.note !== undefined ? g.note : i === 0 ? notes.dept : undefined);
+      delete g.note;
+    });
     if (ptUsed)     setNote(byId(pay.ptTypeId), notes.pttype);
     // the "ไม่มียา" type lives in the cashier room; drop it from any room no longer chosen, unless used today
     for (const o of systems) {
@@ -2267,8 +2320,8 @@ async function payRouteFor(sysId, sys, vn) {
     else                      { route = 'free'; reason = debt > 0 ? `ค่าใช้จ่ายเบิกตามสิทธิ ${pttypeName}` : 'ไม่มีค่าใช้จ่าย'; }
     // ห้องตรวจที่ติ๊ก: same route, but the ticket comes from the room's own queue type
     const mainDep = String(visit[0].main_dep || '').trim();
-    const deptType = pay.deptOn && pay.deptTypeId && (pay.deptCodes || []).includes(mainDep)
-      ? sys.queueTypes.find(t => t.id === pay.deptTypeId && t.payRule === 'dept') : null;
+    const deptGroup = pay.deptOn ? deptGroupsOf(pay).find(g => g.typeId && (g.codes || []).includes(mainDep)) : null;
+    const deptType = deptGroup ? sys.queueTypes.find(t => t.id === deptGroup.typeId && t.payRule === 'dept') || null : null;
     // สิทธิที่ติ๊ก + แยก Prefix: same route, ticket from the สิทธิ queue (a ticked ห้องตรวจ comes first)
     // ไปการเงินทุกกรณี (VIP): the สิทธิ queue as well, always to the cashier — unless ไปการเงิน is split into
     // ยาน้อย / ยามาก, which the VIP สิทธิ then follow (route stays cash)
@@ -2502,7 +2555,7 @@ function flowView(sysId) {
     const inUse = (pharm, t) => {
       const im = pharm.issueMode || {}, pay = im.pay || {};
       if (im.mode !== 'pay') return false;
-      if (t.payRule === 'dept')   return pay.deptOn === true && pay.deptRouteCheck !== false;
+      if (t.payRule === 'dept')   return pay.deptOn === true && pay.deptRouteCheck !== false && deptTypeIds(pay).includes(t.id);
       if (t.payRule === 'pttype') return ptQueueUsed(pay);
       // split on: ยาน้อย / ยามาก, plus the single ไปการเงิน queue when visits under the ยาน้อย minimum still get it
       if (t.payRule === 'cash') return pay.drugOn === true && pay.drugCash !== false

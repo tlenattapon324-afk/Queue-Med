@@ -402,6 +402,15 @@
     .im-dept-check b{color:#283593}
     .im-dept-check small{display:block;color:#64748b;font-size:.82rem;font-weight:500;margin-top:2px}
     #deptBody{margin-top:8px}
+    .dept-tabs{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:0 0 8px}
+    .dept-tab{border:1.5px solid #c5cae9;background:#fff;color:#283593;border-radius:10px;padding:5px 10px;font:inherit;font-size:.85rem;font-weight:700;cursor:pointer}
+    .dept-tab b{display:inline-block;min-width:22px;margin-right:4px;padding:0 5px;border-radius:6px;background:#e8eaf6}
+    .dept-tab.on{background:#3949ab;border-color:#3949ab;color:#fff}
+    .dept-tab.on b{background:rgba(255,255,255,.22)}
+    .dept-tab.add{border-style:dashed;color:#3949ab}
+    .dept-tab.del{border-color:#fecaca;color:#b91c1c;margin-left:auto}
+    .im-edc-item.taken{opacity:.55}
+    .im-edc-item.taken em{font-style:normal;font-size:.75rem;color:#7c3aed;margin-left:6px}
     #drugSplitBody,#noDrugBody{margin-top:8px}
     #payBaseRows{border-radius:10px;transition:background .2s}
     .im-row.im-row-off{filter:grayscale(1);opacity:.55;background:#f1f5f9;border-radius:8px;outline:1.5px dashed #cbd5e1}
@@ -997,9 +1006,10 @@
       </div>
       <label class="im-dept-on"><input type="checkbox" id="payDeptOn" onchange="syncDeptUI()"/>แยก Prefix ตามห้องตรวจ</label>
       <div id="deptBody">
+        <div class="dept-tabs" id="deptTabs"></div>
         <div class="im-row im-pay-row"><input class="im-tag dept" id="payDeptLabel" maxlength="40" title="ป้ายที่แสดงในคอลัมน์ สถานะ ของหน้าเรียกคิว — แก้ได้"/><input id="payDeptName"/><input id="payDeptPrefix" class="pfx" maxlength="5" oninput="this.value=this.value.toUpperCase()"/></div>
         <label class="im-dept-check"><input type="checkbox" id="payDeptCheck" onchange="syncDeptUI()"/><div><b>เช็คไปการเงิน / ไม่ผ่านการเงิน</b><small id="payDeptCheckNote"></small></div></label>
-        <div class="im-sub">ห้องตรวจที่จะได้ Prefix นี้ — ติ๊ก <b id="deptCount">0</b> ห้อง</div>
+        <div class="im-sub">ห้องตรวจที่จะได้ Prefix นี้ (<span id="deptCurName"></span>) — ติ๊ก <b id="deptCount">0</b> ห้อง</div>
         <div class="im-picked" id="deptPicked"></div>
         <button type="button" class="im-pick-toggle" id="deptWrapBtn" onclick="togglePick('deptWrap')"></button>
         <div class="im-pick-wrap" id="deptWrap">
@@ -1007,6 +1017,7 @@
         <div class="im-edc" id="deptList"><div class="im-edc-msg">กำลังโหลดรายการห้องตรวจ...</div></div>
         </div>
         <div class="im-hint">• คนไข้ที่ห้องตรวจหลัก (ovst.main_dep) ตรงกับที่ติ๊ก จะได้เลขคิวตาม Prefix นี้<br>
+          • แยกได้หลายกลุ่ม (กด ＋ เพิ่มกลุ่ม) — แต่ละกลุ่มมีชื่อ / Prefix / ห้องตรวจ / ข้อความบนบัตรคิวของตัวเอง · 1 ห้องอยู่ได้กลุ่มเดียว<br>
           • เงื่อนไขไปการเงิน / ไม่ผ่านการเงินยังตรวจเหมือนเดิม เพียงแต่เลขคิวเป็น Prefix ของห้องตรวจ</div>
       </div>
       <div class="im-hint">• <b>ไปการเงิน</b>: มีรายการที่ต้องจ่ายเงิน (รหัสช่องแรก) ที่ราคามากกว่า 0 — หรือเป็นสิทธิที่ติ๊กไว้ (ไปการเงินทุกกรณี) — หรือมีรายการในหมวดค่าใช้จ่ายที่เลือก (เช่น 17 ยานอกบัญชี ไม่สนใจ paidst)
@@ -1659,10 +1670,10 @@ function pickChoices(r) {
       const route = r && (r.route === 'cash' || r.route === 'free') ? r.route : 'cash';   // this patient's route (ไปการเงินทุกกรณี included)
       out.push({ typeId: pt.id, route, t: pt, sub: route === 'cash' ? 'สิทธิที่เลือก · ไปการเงิน' : 'สิทธิที่เลือก · ไม่ผ่านการเงิน' });
     }
-    const dept = pay.deptOn && opd.find(t => t.payRule === 'dept');
-    // one ห้องตรวจ button: it takes the money route the system worked out (cash when unknown, so no bill is missed);
+    // one button per ห้องตรวจ group: it takes the money route the system worked out (cash when unknown, so no bill is missed);
     // with the pharmacy flow the route is decided again at the drug check anyway
-    if (dept) {
+    const depts = pay.deptOn ? opd.filter(t => t.payRule === 'dept' && deptIdsOf(pay).includes(t.id)) : [];
+    for (const dept of depts) {
       const route = r && (r.route === 'cash' || r.route === 'free') ? r.route : 'cash';
       out.push({ typeId: dept.id, route, t: dept, sub: 'ห้องตรวจที่เลือก' });
     }
@@ -1878,6 +1889,62 @@ function updateIssueModeLbl() {
 let _imRules = [];
 let _pttypes = null, _edc = new Set();
 let _depts = null, _dept = new Set(), _deptView = [];
+// แยก Prefix ตามห้องตรวจ — several groups; the name / prefix / note boxes and the ห้องตรวจ list edit the selected one
+let _deptGroups = [], _dg = 0;
+function deptIdsOf(pay) {
+  pay = pay || {};
+  const gs = Array.isArray(pay.deptGroups) ? pay.deptGroups : [{ typeId: pay.deptTypeId }];
+  return gs.map(g => g.typeId).filter(Boolean);
+}
+function deptGroupsFrom(pay) {
+  const gs = Array.isArray(pay.deptGroups) && pay.deptGroups.length ? pay.deptGroups
+    : [{ name: pay.deptName || 'ห้องตรวจเฉพาะ', prefix: pay.deptPrefix || 'D', codes: pay.deptCodes || [], typeId: pay.deptTypeId || null }];
+  return gs.map(g => ({ name: g.name || '', prefix: g.prefix || '', codes: new Set(g.codes || []), typeId: g.typeId || null,
+    note: ((queueTypes || []).find(t => t.id === g.typeId) || {}).slipNote || '' }));
+}
+// the boxes on screen → the selected group
+function keepDeptGroup() {
+  const g = _deptGroups[_dg];
+  if (!g) return;
+  g.name = document.getElementById('payDeptName').value.trim();
+  g.prefix = document.getElementById('payDeptPrefix').value.trim();
+  const n = document.getElementById(noteId('dept'));
+  if (n) g.note = n.value;
+}
+function showDeptGroup(i) {
+  _dg = Math.max(0, Math.min(i, _deptGroups.length - 1));
+  const g = _deptGroups[_dg];
+  document.getElementById('payDeptName').value = g.name;
+  document.getElementById('payDeptPrefix').value = g.prefix;
+  const n = document.getElementById(noteId('dept'));
+  if (n) { n.value = g.note || ''; fitNote(n); }
+  _dept = g.codes;
+  renderDeptTabs();
+  renderDeptList();
+}
+function renderDeptTabs() {
+  const el = document.getElementById('deptTabs');
+  el.innerHTML = _deptGroups.map((g, i) => `<button type="button" class="dept-tab${i === _dg ? ' on' : ''}" onclick="pickDeptGroup(${i})" title="แก้ไขกลุ่มนี้">` +
+      `<b>${escHtml(g.prefix || '?')}</b>${escHtml(g.name || 'กลุ่มที่ ' + (i + 1))} · ${g.codes.size} ห้อง</button>`).join('') +
+    `<button type="button" class="dept-tab add" onclick="addDeptGroup()">＋ เพิ่มกลุ่ม</button>` +
+    (_deptGroups.length > 1 ? `<button type="button" class="dept-tab del" onclick="delDeptGroup()">🗑 ลบกลุ่มนี้</button>` : '');
+  document.getElementById('deptCurName').textContent = _deptGroups[_dg]?.name || 'กลุ่มที่ ' + (_dg + 1);
+}
+function pickDeptGroup(i) { keepDeptGroup(); showDeptGroup(i); }
+function addDeptGroup() {
+  keepDeptGroup();
+  _deptGroups.push({ name: '', prefix: '', codes: new Set(), typeId: null, note: '' });
+  showDeptGroup(_deptGroups.length - 1);
+  setPickOpen('deptWrap', true);
+  document.getElementById('payDeptName').focus();
+}
+function delDeptGroup() {
+  const g = _deptGroups[_dg];
+  if (!g || _deptGroups.length < 2) return;
+  if (!confirm(`ลบกลุ่ม "${g.name || 'กลุ่มที่ ' + (_dg + 1)}" (${g.prefix || '-'})? — คิวที่ออกไปแล้ววันนี้ยังอยู่`)) return;
+  _deptGroups.splice(_dg, 1);
+  showDeptGroup(Math.min(_dg, _deptGroups.length - 1));
+}
 // ข้อความบนบัตรคิว — one box under each queue row of "ออกคิวตามสิทธิ / ค่าใช้จ่าย" (saved on the queue type;
 // the same note as ตั้งค่า → ประเภทคิว → แก้ไข)
 const NOTE_ROWS = [['cash', 'payCashName'], ['free', 'payFreeName'], ['cashS', 'payCashSName'], ['cashL', 'payCashLName'],
@@ -1959,11 +2026,11 @@ function openIssueMode() {
   syncPtUI();
   document.getElementById('payDeptOn').checked   = pay.deptOn === true;
   document.getElementById('payDeptCheck').checked = pay.deptRouteCheck !== false;
-  document.getElementById('payDeptName').value   = pay.deptName   || 'ห้องตรวจเฉพาะ';
-  document.getElementById('payDeptPrefix').value = pay.deptPrefix || 'D';
   document.getElementById('deptSearch').value = '';
   setPickOpen('deptWrap', false);
-  _dept = new Set(pay.deptCodes || []);
+  _deptGroups = deptGroupsFrom(pay);
+  ensureNoteInputs();
+  showDeptGroup(0);
   syncDeptUI();
   document.getElementById('payDrugOn').checked = pay.drugOn === true;
   document.getElementById('payDrugMax').value  = pay.drugMax || 3;
@@ -2110,7 +2177,12 @@ function renderDeptList() {
   const q = document.getElementById('deptSearch').value.trim().toLowerCase();
   _deptView = _depts.filter(d => !q || `${d.code} ${d.name}`.toLowerCase().includes(q));
   document.getElementById('deptList').innerHTML = _deptView.length
-    ? _deptView.map((d, i) => `<label class="im-edc-item"><input type="checkbox" ${_dept.has(d.code) ? 'checked' : ''} onchange="tickDept(${i}, this.checked)"/>${escHtml(d.name)}<small>${escHtml(d.code)}</small></label>`).join('')
+    ? _deptView.map((d, i) => {
+        const other = _deptGroups.find((g, j) => j !== _dg && g.codes.has(d.code));
+        return other
+          ? `<label class="im-edc-item taken" title="อยู่ในกลุ่มอื่นแล้ว — 1 ห้องอยู่ได้กลุ่มเดียว"><input type="checkbox" disabled/>${escHtml(d.name)}<small>${escHtml(d.code)}</small><em>${escHtml(other.prefix)} ${escHtml(other.name)}</em></label>`
+          : `<label class="im-edc-item"><input type="checkbox" ${_dept.has(d.code) ? 'checked' : ''} onchange="tickDept(${i}, this.checked)"/>${escHtml(d.name)}<small>${escHtml(d.code)}</small></label>`;
+      }).join('')
     : '<div class="im-edc-msg">ไม่พบห้องตรวจที่ค้นหา</div>';
 }
 function tickDept(i, on) {
@@ -2118,6 +2190,7 @@ function tickDept(i, on) {
   if (d) on ? _dept.add(d.code) : _dept.delete(d.code);
   renderDeptPicked();
   document.getElementById('deptCount').textContent = _dept.size;
+  renderDeptTabs();
 }
 async function loadPttypes() {
   if (_pttypes) return renderEdcList();
@@ -2238,6 +2311,7 @@ function renderDeptPicked() {
 function untickDept(i) {
   if (_deptPicked[i]) _dept.delete(_deptPicked[i].code);
   renderDeptList();
+  renderDeptTabs();
 }
 function renderEdcList() {
   renderEdcPicked();
@@ -2301,7 +2375,10 @@ async function saveIssueMode() {
     cashPttypes: [..._cashPt],
     incomeOn: document.getElementById('payIncomeOn').checked, incomeCodes: [..._income],
     deptRouteCheck: document.getElementById('payDeptCheck').checked,
-    deptOn: document.getElementById('payDeptOn').checked, deptName: v('payDeptName'), deptPrefix: v('payDeptPrefix'), deptCodes: [..._dept],
+    deptOn: document.getElementById('payDeptOn').checked,
+    ...(keepDeptGroup(), {}),
+    deptGroups: _deptGroups.map(g => ({ name: g.name, prefix: g.prefix, codes: [...g.codes], typeId: g.typeId, note: g.note || '' })),
+    deptName: (_deptGroups[0] || {}).name || '', deptPrefix: (_deptGroups[0] || {}).prefix || '', deptCodes: [...((_deptGroups[0] || {}).codes || [])],
     edcOn: document.getElementById('payEdcOn').checked,
     ptOn: document.getElementById('payPtOn').checked, ptName: v('payPtName'), ptPrefix: v('payPtPrefix'),
     drugOn: document.getElementById('payDrugOn').checked, drugMax: Number(v('payDrugMax')), drugMin: Number(v('payDrugMin')),
@@ -2364,7 +2441,7 @@ function renderCards() {
   // the cards follow the issue mode: "ตามประเภท" → ordinary types only, "ตามจำนวนยา" → the drug-rule types,
   // "ตามสิทธิ" → ไปการเงิน / ไม่ผ่านการเงิน (if the chosen mode has no types of its kind, show them all)
   const byIssueMode = queueTypes.filter(t => issueMode.mode === 'drug' ? !!t.drugRule
-    : issueMode.mode === 'pay' ? !!t.payRule && (t.payRule === 'dept' ? issueMode.pay?.deptOn === true
+    : issueMode.mode === 'pay' ? !!t.payRule && (t.payRule === 'dept' ? (issueMode.pay?.deptOn === true && deptIdsOf(issueMode.pay).includes(t.id))
       : t.payRule === 'pttype' ? ptQueueUsed(issueMode.pay) : paySizeTypeInUse(issueMode.pay, t))
     : !t.drugRule && !t.payRule);
   const filteredTypes = (byIssueMode.length ? byIssueMode : queueTypes).filter(t => {
