@@ -320,7 +320,19 @@
     .wq-dn{font-size:.86rem;font-weight:700;color:#334155;white-space:nowrap}
     .wq-dn b{font-size:1.1rem;color:#1d4ed8}
     .wq-dn.zero, .wq-dn.zero b{color:#94a3b8}
+    .wq-sortbox{display:flex;align-items:center;gap:6px;margin:6px 10px 6px 0;padding:0 6px 0 12px;flex-shrink:0;border-radius:12px;
+      background:#fff;border:1px solid #9ec5f3;font-size:.82rem;font-weight:700;color:#1e3a8a;white-space:nowrap}
+    .wq-sortbox.on{background:#fff7ed;border-color:#fb923c;color:#9a3412}
+    .wq-sortbox select{border:none;background:transparent;font:inherit;color:inherit;padding:6px 2px;cursor:pointer;outline:none}
     .wq-rxok{font-size:.74rem;font-weight:800;color:#047857;white-space:nowrap}
+    /* ยานอกบัญชี (income 17) and who issued the ticket (ระบบ / เจ้าหน้าที่) */
+    .wq-ned{display:inline-flex;align-items:center;gap:3px;background:#fdf2f8;border:1px solid #f9a8d4;color:#9d174d;
+      border-radius:8px;padding:1px 7px;font-size:.72rem;font-weight:800;white-space:nowrap}
+    .wq-by{display:inline-flex;align-items:center;gap:3px;border-radius:8px;padding:1px 7px;font-size:.7rem;font-weight:800;
+      white-space:nowrap;border:1px solid}
+    .wq-by.auto{background:#eef2ff;border-color:#c7d2fe;color:#3730a3}
+    .wq-by.staff{background:#fff7ed;border-color:#fdba74;color:#9a3412}
+    .wq-by.staff.diff{background:#fef2f2;border-color:#fca5a5;color:#b91c1c}
     .wq-drug{display:inline-flex;align-items:center;gap:4px;background:#eef6ff;border:1px solid #9ec5f3;
       color:#1e3a8a;border-radius:10px;padding:4px 10px;font-size:.82rem;font-weight:800;white-space:nowrap}
     .wq-drug b{font-size:1.05rem;color:#1d4ed8}
@@ -1031,6 +1043,17 @@
       ทั้งหมด <span class="tbcnt" id="cnt-all">0</span>
     </div>
   </div>
+  <!-- เรียงคิวรอ: staff choose the order of the waiting rows (and so of "เรียกคิวถัดไป"); none = the time each queue came in -->
+  <label class="wq-sortbox" title="เรียงคิวที่รอเรียก — ปุ่ม ▶ เรียกคิวถัดไป จะเรียกแถวบนสุดตามการเรียงนี้">
+    <span>↕ เรียงคิว</span>
+    <select id="wqSort" onchange="setWaitSort(this.value)">
+      <option value="">เวลาที่ส่งมา (ค่าเริ่มต้น)</option>
+      <option value="type">ประเภทคิว</option>
+      <option value="qn">QN น้อย → มาก</option>
+      <option value="sizeS">ยาน้อย → ยามาก</option>
+      <option value="sizeL">ยามาก → ยาน้อย</option>
+    </select>
+  </label>
   <!-- 🖥 Staff Monitor: what is on the display, every counter, no-shows, next queues — opens in a new tab -->
   <a id="btnMonitor" href="#" onclick="window.open('/monitor.html?sys=' + sysId + '&mode=' + cashierMode, '_blank');return false;"
      style="display:flex;align-items:center;gap:6px;margin:6px 8px 6px 0;padding:0 16px;flex-shrink:0;border-radius:12px;
@@ -1884,7 +1907,9 @@ function tabTypesInUse() {
   const pay = issueMode.pay || {};
   const rule = cashierMode === 'ipd' ? t => !t.drugRule && !t.payRule   // the issue modes are OPD only
     : issueMode.mode === 'drug' ? t => !!t.drugRule
-    : issueMode.mode === 'pay'  ? t => !!t.payRule && (t.payRule === 'dept' ? (pay.deptOn === true && (Array.isArray(pay.deptGroups) ? pay.deptGroups.map(g => g.typeId) : [pay.deptTypeId]).includes(t.id)) : t.payRule === 'pttype' ? (pay.ptOn === true || (pay.edcOn !== false && (pay.cashPttypes || []).length > 0 && !(pay.drugOn === true && pay.drugCash !== false)))
+    : issueMode.mode === 'pay'  ? t => !!t.payRule && (t.payRule === 'dept' ? (pay.deptOn === true && (Array.isArray(pay.deptGroups) ? pay.deptGroups.map(g => g.typeId) : [pay.deptTypeId]).includes(t.id))
+        : t.payRule === 'drugsel' ? (pay.drugSelOn === true && (Array.isArray(pay.drugSelGroups) ? pay.drugSelGroups : []).some(g => g.typeId === t.id))
+        : t.payRule === 'pttype' ? (pay.ptOn === true || (pay.edcOn !== false && (pay.cashPttypes || []).length > 0 && !(pay.drugOn === true && pay.drugCash !== false)))
         // แยกยาน้อย / ยามาก may be ticked for one money route only — the other keeps its single queue
         : (pay.drugOn === true && pay[t.payRule === 'cash' ? 'drugCash' : 'drugFree'] !== false) ? (!!t.drugSize || (Number(pay.drugMin) || 0) > 1) : !t.drugSize)
     : t => !t.drugRule && !t.payRule;
@@ -1910,8 +1935,41 @@ function selectTab(id, el) {
 function getFilteredWaiting() {
   let list = allWaiting.filter(t => (t.mode || 'opd') === cashierMode);
   if (activeTabs.size) list = list.filter(tabMatch);
-  return list;
+  return sortWaiting(list);
 }
+// ── เรียงคิวรอ (per machine and room): '' = as the server sends them (the time each queue came in) ──
+const waitSortKey = () => 'qf_cashier_sort_' + sysId;
+let waitSort = (() => { try { return localStorage.getItem(waitSortKey()) || ''; } catch (e) { return ''; } })();
+function setWaitSort(v) {
+  waitSort = v || '';
+  try { localStorage.setItem(waitSortKey(), waitSort); } catch (e) {}
+  syncWaitSort();
+  renderWaiting();
+}
+function syncWaitSort() {
+  const sel = document.getElementById('wqSort');
+  if (!sel) return;
+  if (![...sel.options].some(o => o.value === waitSort)) waitSort = '';
+  sel.value = waitSort;
+  sel.parentElement.classList.toggle('on', !!waitSort);
+}
+// stable: equal keys keep the default order, so ties stay first-come first-served
+function sortWaiting(list) {
+  if (!waitSort) return list;
+  const num = v => { const n = parseInt(String(v == null ? '' : v).replace(/\D/g, ''), 10); return Number.isFinite(n) ? n : Infinity; };
+  const size = t => { const z = t.drugSize || (queueTypes.find(q => q.id === t.typeId) || {}).drugSize; return z === 'S' ? 0 : z === 'L' ? 1 : 2; };
+  const key = {
+    type:  t => [String(t.prefix || ''), 0],
+    qn:    t => [num(t.qn), 0],
+    sizeS: t => [size(t), 0],
+    sizeL: t => [size(t) === 2 ? 2 : 1 - size(t), 0],
+  }[waitSort];
+  if (!key) return list;
+  const cmp = (a, b) => typeof a === 'number' && typeof b === 'number' ? a - b
+    : String(a).localeCompare(String(b), 'th', { numeric: true });
+  return list.map((t, i) => ({ t, i, k: key(t) })).sort((a, b) => cmp(a.k[0], b.k[0]) || a.i - b.i).map(x => x.t);
+}
+syncWaitSort();
 function renderWaiting() {
   renderFlowBar();
   if (renderFlowLane()) return;                 // อยู่ที่การเงิน / รอออกใบเสร็จ / ส่งกลับแล้ว — their own rows
@@ -2504,7 +2562,7 @@ function statusCell(t, i) {
   if (t.parked) tags.push(`<span class="st-tag st-parked" title="เก็บคิวไว้ — เรียกคิวถัดไปจะข้ามคิวนี้ กด ▶ เรียก เมื่อพร้อม">📥 เก็บคิว${t.parked.reason ? ' · ' + esc(t.parked.reason) : ''} ${esc(String(t.parked.at || '').slice(0, 5))}</span>`);
   if (i === 0) tags.push(`<span class="st-tag st-next">▶ ถัดไป</span>`);
   // money route (+ ยาน้อย/ยามาก) as one tag, worded as set in ⚙ ออกคิว; older tickets get the standard words
-  const isDept = t.deptQueue || type.payRule === 'dept' || type.payRule === 'pttype';   // ห้องตรวจ / สิทธิ queue
+  const isDept = t.deptQueue || ['dept', 'drugsel', 'pttype'].includes(type.payRule);   // ห้องตรวจ / ยาที่เลือก / สิทธิ queue
   if (t.payRoute === 'cash' || t.payRoute === 'free') {
     const sz = isDept ? '' : (size || '');
     const label = t.routeLabel || ST_LABEL_DEF[t.payRoute + sz] || ST_LABEL_DEF[t.payRoute];
@@ -2545,8 +2603,17 @@ function drugCell(t) {
   if (t.mode === 'ipd' || !t.vn) return `<span style="color:#94a3b8">—</span>`;
   const amt = amountHtml(t);
   const c = drugCounts[String(t.vn).trim()];
-  if (!c) return amt + `<span style="color:#94a3b8;font-size:.8rem">…</span>`;
-  return amt + drugCellBody(t, c);
+  if (!c) return amt + `<span style="color:#94a3b8;font-size:.8rem">…</span>` + issuedByHtml(t);
+  return amt + drugCellBody(t, c) + issuedByHtml(t);
+}
+// 🤖 ระบบออกคิว / ✋ จนท.เลือกคิว (red when it differs from what the system would have issued)
+function issuedByHtml(t) {
+  if (t.issuedBy === 'auto') return `<span class="wq-by auto" title="ระบบเลือกประเภทคิวเองตามเงื่อนไขที่ตั้งไว้">🤖 ระบบออกคิว</span>`;
+  if (t.issuedBy !== 'staff') return '';
+  const diff = !!t.sysSuggest;
+  const tip = diff ? (t.sysSuggest === '—' ? 'เจ้าหน้าที่เลือกประเภทคิวเอง · ระบบไม่ได้แนะนำคิวใด' : `เจ้าหน้าที่เลือกประเภทคิวเอง · ระบบแนะนำ: ${t.sysSuggest}`)
+    : 'เจ้าหน้าที่กดเลือกประเภทคิวเอง (ตรงกับที่ระบบแนะนำ)';
+  return `<span class="wq-by staff${diff && t.sysSuggest !== '—' ? ' diff' : ''}" title="${flEsc(tip)}">✋ จนท.เลือกคิว${diff && t.sysSuggest !== '—' ? ' ⚠' : ''}</span>`;
 }
 function drugCellBody(t, c) {
   // ตรวจยาแล้ว (HOSxP rx_dispenser_detail, ผู้ตรวจสอบยา) — its own line under the count, only when there are drugs
@@ -2554,7 +2621,8 @@ function drugCellBody(t, c) {
   const chkAt = (rs && rs.rxCheckedAt) || t.rxCheckedAt || '';
   const chk = c.n > 0 && ((rs && rs.rxChecked) || t.rxCheckedAt)
     ? `<span class="wq-rxok" title="ผ่านการตรวจสอบยา${chkAt ? ' เวลา ' + chkAt : ''}">✅ ตรวจยาแล้ว</span>` : '';
-  return `<span class="wq-dn${c.n ? '' : ' zero'}" title="จำนวนรายการยา (VN ${t.vn})">💊 <b>${c.n}</b> รายการ</span>${chk}`;
+  const ned = c.ne > 0 ? `<span class="wq-ned" title="มียานอกบัญชียาหลักแห่งชาติ (หมวด 17) ${c.ne} รายการ">🅽 ยานอกบัญชี ${c.ne}</span>` : '';
+  return `<span class="wq-dn${c.n ? '' : ' zero'}" title="จำนวนรายการยา (VN ${t.vn})">💊 <b>${c.n}</b> รายการ</span>${ned}${chk}`;
 }
 
 async function loadDrugCounts(list) {
@@ -2568,7 +2636,7 @@ async function loadDrugCounts(list) {
     const r = await fetch('/api/drug-counts', { method: 'POST', headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ vns }) }).then(r => r.json());
     if (r.success) {
-      Object.entries(r.counts).forEach(([vn, n]) => { drugCounts[vn] = { n, at: Date.now() }; });
+      Object.entries(r.counts).forEach(([vn, n]) => { drugCounts[vn] = { n, ne: r.nonEd ? Number(r.nonEd[vn]) || 0 : 0, at: Date.now() }; });
       renderWaiting();
     }
   } catch {}

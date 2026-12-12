@@ -18,11 +18,18 @@
     }
     *{box-sizing:border-box;margin:0;padding:0}
     html,body{height:100%}
-    body{font-family:'Prompt','Leelawadee UI','Segoe UI',Tahoma,sans-serif;color:var(--ink);background:#fff;min-height:100vh}
-    .page{display:grid;grid-template-columns:55fr 45fr;min-height:100vh}
+    body{font-family:'Prompt','Leelawadee UI','Segoe UI',Tahoma,sans-serif;color:var(--ink);min-height:100vh;
+      display:flex;align-items:center;justify-content:center;padding:40px 24px;
+      background:radial-gradient(800px 500px at 10% 10%,rgba(56,189,248,.18),transparent 60%),
+                 radial-gradient(700px 500px at 90% 90%,rgba(14,165,160,.16),transparent 60%),
+                 linear-gradient(160deg,#eef6fd,#e3f1fa)}
+    /* centered card: artwork panel left, form right */
+    .page{display:grid;grid-template-columns:52fr 48fr;width:100%;max-width:1180px;background:#fff;border-radius:28px;padding:14px;
+      box-shadow:0 40px 80px -30px rgba(11,37,89,.35),0 0 0 1px rgba(214,226,239,.6)}
+    .page>*{min-width:0}
 
     /* ── left: branding ── */
-    .brand{position:relative;overflow:hidden;color:#fff;padding:48px 56px;display:flex;flex-direction:column;justify-content:space-between;gap:28px;
+    .brand{position:relative;overflow:hidden;color:#fff;padding:36px 40px;border-radius:20px;min-height:600px;display:flex;flex-direction:column;justify-content:space-between;gap:24px;
       background:radial-gradient(900px 500px at 85% 0%,rgba(56,189,248,.28),transparent 60%),
                  radial-gradient(700px 500px at 0% 100%,rgba(14,165,160,.25),transparent 60%),
                  linear-gradient(150deg,var(--navy) 0%,var(--navy-2) 55%,#1a4fa8 100%)}
@@ -34,12 +41,12 @@
     .b-org{font-size:.95rem;font-weight:500;line-height:1.3}
     .b-org small{display:block;font-size:.78rem;font-weight:300;opacity:.75}
     .b-mid{position:relative}
-    .b-title{font-size:clamp(1.9rem,2.9vw,2.7rem);font-weight:600;line-height:1.25}
+    .b-title{font-size:clamp(1.6rem,2.3vw,2.2rem);font-weight:600;line-height:1.25}
     .b-en{font-size:clamp(.95rem,1.25vw,1.15rem);font-weight:300;letter-spacing:.6px;color:#bfe3ff;margin-top:6px}
     .b-welcome{display:inline-flex;align-items:center;gap:10px;margin-top:22px;padding:10px 16px;border-radius:14px;
       background:rgba(255,255,255,.1);border:1px solid rgba(255,255,255,.18);font-size:1.02rem;font-weight:400}
     .b-welcome i{width:8px;height:8px;border-radius:50%;background:#5eead4;box-shadow:0 0 0 4px rgba(94,234,212,.25);flex:none}
-    .b-art{position:relative;width:100%;max-width:620px;align-self:center}
+    .b-art{position:relative;width:100%;max-width:500px;align-self:center}
     .b-art svg{width:100%;height:auto;display:block;filter:drop-shadow(0 30px 40px rgba(3,15,40,.35))}
     .chip{position:absolute;display:flex;align-items:center;gap:10px;background:#fff;color:var(--ink);border-radius:16px;padding:10px 14px;
       box-shadow:0 18px 36px -12px rgba(3,15,40,.45);animation:bob 6s ease-in-out infinite}
@@ -53,8 +60,8 @@
     .b-feat svg{flex:none}
 
     /* ── right: form ── */
-    .side{background:linear-gradient(180deg,#fbfdff,var(--cyan) 140%);display:flex;align-items:center;justify-content:center;padding:40px 24px;position:relative}
-    .form{width:100%;max-width:420px}
+    .side{background:#fff;display:flex;align-items:center;justify-content:center;padding:32px 40px;position:relative}
+    .form{width:100%;max-width:400px}
     .logo{display:flex;align-items:center;justify-content:center;margin:0 auto 22px;width:96px;height:96px;border-radius:24px;background:#fff;
       border:1px solid var(--line);box-shadow:0 12px 30px -12px rgba(15,39,71,.25);overflow:hidden}
     .logo img{width:100%;height:100%;object-fit:contain}
@@ -122,10 +129,11 @@
     .dept-loading .spin{border-color:#cfe0f5;border-top-color:var(--blue)}
     .dept-err{color:var(--err);text-align:center;padding:10px 0;font-size:.92rem}
 
-    @media (max-width:1100px){ .brand{padding:36px 36px} .chip.c2{right:0} }
+    @media (max-width:1100px){ .brand{padding:30px 28px} .side{padding:28px 24px} .chip.c2{right:0} }
     @media (max-width:900px){
-      .page{grid-template-columns:1fr}
-      .brand{padding:26px 20px 30px;gap:14px}
+      body{padding:12px;align-items:flex-start}
+      .page{grid-template-columns:1fr;border-radius:22px;padding:10px}
+      .brand{padding:26px 20px 30px;gap:14px;min-height:0;border-radius:16px}
       .b-art,.b-feat{display:none}
       .b-title{font-size:1.6rem}
       .b-welcome{margin-top:14px;font-size:.92rem}

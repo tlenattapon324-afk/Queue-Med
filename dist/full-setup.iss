@@ -1,12 +1,12 @@
 ﻿[Setup]
 AppName=ระบบคิว (Queue System)
-AppVersion=3.4.3
-AppVerName=ระบบคิว (Queue System) v3.4.3
+AppVersion=3.4.4
+AppVerName=ระบบคิว (Queue System) v3.4.4
 AppPublisher=Hospital Queue System
 AppId={{A3F2C1D0-4E5B-6F7A-8B9C-0D1E2F3A4B5C}
 DefaultDirName={autopf}\QueueSystem
 OutputDir=.
-OutputBaseFilename=Queue-Setup-Full-v3.4.3
+OutputBaseFilename=Queue-Setup-Full-v3.4.4
 SetupIconFile=..\assets\icons\setup.ico
 WizardSmallImageFile=..\assets\icons\wizard-small-55.bmp,..\assets\icons\wizard-small-110.bmp
 Compression=lzma2/ultra64
@@ -31,6 +31,8 @@ Name: "firewall";     Description: "เปิด Firewall อนุญาต Por
 Source: "QueueServer.exe";     DestDir: "{app}";          Flags: ignoreversion
 Source: "..\assets\icons\app.ico"; DestDir: "{app}";      Flags: ignoreversion
 Source: "nssm.exe";            DestDir: "{app}\tools";    Flags: ignoreversion
+Source: "..\tools\CheckPrintAgent.bat"; DestDir: "{app}\tools"; Flags: ignoreversion
+Source: "..\tools\CheckPrintAgent.ps1"; DestDir: "{app}\tools"; Flags: ignoreversion
 ; ── เสียงเรียกคิว Google TTS (ใช้ได้แม้ไม่มีอินเทอร์เน็ต — tools/make-tts-clips.js) ──
 Source: "..\tts-clips\*";      DestDir: "{app}\tts-clips"; Flags: ignoreversion
 ; ── หน้าเว็บ ─────────────────────────────────────────────────────────────
@@ -48,6 +50,7 @@ Name: "{app}\logs"
 Name: "{group}\เปิดระบบคิว";                    Filename: "{app}\open-queue.url";         IconFilename: "{app}\app.ico"; Comment: "เปิดระบบคิวในเบราว์เซอร์"
 Name: "{group}\หยุด Queue System Service";       Filename: "{app}\tools\nssm.exe";         Parameters: "stop QueueSystem"; IconFilename: "{app}\app.ico"
 Name: "{group}\เริ่ม Queue System Service";      Filename: "{app}\tools\nssm.exe";         Parameters: "start QueueSystem"; IconFilename: "{app}\app.ico"
+Name: "{group}\ตรวจการเชื่อมต่อเครื่องปริ้น";  Filename: "{app}\tools\CheckPrintAgent.bat"; Parameters: "host"; IconFilename: "{app}\app.ico"; Comment: "เครื่องหลักส่งงานไปเครื่องปริ้นไม่ได้ — กดเพื่อตรวจ"
 Name: "{group}\ถอนการติดตั้ง";                  Filename: "{uninstallexe}"
 ; Desktop
 Name: "{commondesktop}\ระบบคิว";                Filename: "{app}\open-queue.url";         IconFilename: "{app}\app.ico"; Tasks: desktopicon; Comment: "เปิดระบบคิว (Queue System)"

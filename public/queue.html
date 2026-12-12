@@ -1020,6 +1020,19 @@
           • แยกได้หลายกลุ่ม (กด ＋ เพิ่มกลุ่ม) — แต่ละกลุ่มมีชื่อ / Prefix / ห้องตรวจ / ข้อความบนบัตรคิวของตัวเอง · 1 ห้องอยู่ได้กลุ่มเดียว<br>
           • เงื่อนไขไปการเงิน / ไม่ผ่านการเงินยังตรวจเหมือนเดิม เพียงแต่เลขคิวเป็น Prefix ของห้องตรวจ</div>
       </div>
+      <label class="im-dept-on"><input type="checkbox" id="payDrugSelOn" onchange="syncDrugSelUI()"/>💊 แยก Prefix ตามยาที่เลือก</label>
+      <div id="drugSelBody">
+        <div class="dept-tabs" id="dsTabs"></div>
+        <div class="im-row im-pay-row"><input class="im-tag dept" id="payDrugselLabel" maxlength="40" title="ป้ายที่แสดงในคอลัมน์ สถานะ ของหน้าเรียกคิว — แก้ได้"/><input id="payDsName"/><input id="payDsPrefix" class="pfx" maxlength="5" oninput="this.value=this.value.toUpperCase()"/></div>
+        <label class="im-dept-check"><input type="checkbox" id="payDsCheck" onchange="syncDrugSelUI()"/><div><b>เช็คไปการเงิน / ไม่ผ่านการเงิน</b><small id="payDsCheckNote"></small></div></label>
+        <div class="im-sub">ยาที่จะได้ Prefix นี้ (<span id="dsCurName"></span>) — เลือก <b id="dsCount">0</b> รายการ</div>
+        <div class="im-picked" id="dsPicked"></div>
+        <input id="dsSearch" class="im-search" placeholder="🔍 พิมพ์ชื่อยา หรือรหัส icode แล้วติ๊กเลือก" oninput="renderDsList()" autocomplete="off"/>
+        <div class="im-edc" id="dsList"><div class="im-edc-msg">พิมพ์ชื่อยาเพื่อค้นหา</div></div>
+        <div class="im-hint">• รายการยามาจาก drugitems เฉพาะยาที่เปิดใช้งาน (istatus = 'Y') · คนไข้ที่มียาในกลุ่มนี้ (opitemrece.icode ตรงกับยาที่เลือก) จะได้เลขคิวตาม Prefix นี้<br>
+          • แยกได้หลายกลุ่ม (กด ＋ เพิ่มกลุ่ม) — แต่ละกลุ่มมีชื่อ / Prefix / ยา / ข้อความบนบัตรคิวของตัวเอง · ยา 1 รายการอยู่ได้กลุ่มเดียว<br>
+          • มียาตรงหลายกลุ่ม → ได้กลุ่มแรก (ซ้ายสุด) · ห้องตรวจที่เลือกมาก่อนยาที่เลือก · ยาที่เลือกมาก่อนสิทธิที่เลือก</div>
+      </div>
       <div class="im-hint">• <b>ไปการเงิน</b>: มีรายการที่ต้องจ่ายเงิน (รหัสช่องแรก) ที่ราคามากกว่า 0 — หรือเป็นสิทธิที่ติ๊กไว้ (ไปการเงินทุกกรณี) — หรือมีรายการในหมวดค่าใช้จ่ายที่เลือก (เช่น 17 ยานอกบัญชี ไม่สนใจ paidst)
         — หรือมีรายการที่มีราคาแต่ยังไม่ระบุประเภทการชำระเงิน (กันลืมเก็บเงิน) — หรือไม่มีรายการยา (icode ขึ้นต้น 1) แต่มีค่าบริการ (icode ขึ้นต้น 3)<br>
         • <b>ไม่มีทั้งยาและค่าบริการ</b>: ขึ้นหน้าต่างเตือน ให้เจ้าหน้าที่เลือกประเภทคิวเอง หรือยกเลิกไม่ออกคิว<br>
@@ -1568,7 +1581,7 @@ async function autoIssueByDrugs(p) {
     return;
   }
   showNotice('ok', `💊 ยา <b>${n}</b> รายการ${supTxt} → <b>${escHtml(rule.name)}</b> (${escHtml(rule.prefix)}) — กำลังออกคิว...`);
-  setTimeout(() => { if (currentPatient === p) getQueue(rule.typeId); }, 500);
+  setTimeout(() => { if (currentPatient === p) getQueue(rule.typeId, null, { issuedBy: 'auto' }); }, 500);
 }
 
 // ── Issue by สิทธิ / ค่าใช้จ่าย ────────────────────────────────────────────
@@ -1607,13 +1620,13 @@ async function autoIssueByPay(p) {
   }
   if (r.noDrug) {   // ไม่มียา แต่ต้องไปการเงิน → ticket goes straight to the cashier room
     showNotice('ok', `💰 ${escHtml(r.reason)} · ไม่มียา → <b>${escHtml(r.noDrug.name)}</b> คิว ${escHtml(r.noDrug.typeName)} (${escHtml(r.noDrug.prefix)}) — กำลังออกคิว...`);
-    setTimeout(() => { if (currentPatient === p) getQueue(null, 'cash', { noDrug: true }); }, 500);
+    setTimeout(() => { if (currentPatient === p) getQueue(null, 'cash', { noDrug: true, issuedBy: 'auto' }); }, 500);
     return;
   }
   const t = queueTypes.find(x => x.id === r.typeId);
   if (!t) { showNotice('warn', '⚠ ยังไม่ได้ตั้งค่าประเภทคิว — กรุณาเลือกประเภทคิวเอง'); return; }
   showNotice('ok', `${r.route === 'cash' ? '💰' : '✓'} ${escHtml(r.reason)} · 💊 ยา <b>${Number(r.drugCount) || 0}</b> รายการ${Number(r.supplyCount) > 0 ? ` · 🩹 เวชภัณฑ์ <b>${Number(r.supplyCount)}</b> รายการ` : ''} → <b>${escHtml(t.name)}</b> (${escHtml(t.prefix)}) — กำลังออกคิว...`);
-  setTimeout(() => { if (currentPatient === p) getQueue(t.id, r.route); }, 500);
+  setTimeout(() => { if (currentPatient === p) getQueue(t.id, r.route, { issuedBy: 'auto' }); }, 500);
 }
 
 function openNoItems(p, r) {
@@ -1677,6 +1690,12 @@ function pickChoices(r) {
       const route = r && (r.route === 'cash' || r.route === 'free') ? r.route : 'cash';
       out.push({ typeId: dept.id, route, t: dept, sub: 'ห้องตรวจที่เลือก' });
     }
+    // one button per ยาที่เลือก group — the same money route rule as the ห้องตรวจ groups
+    const sels = pay.drugSelOn ? opd.filter(t => t.payRule === 'drugsel' && drugSelIdsOf(pay).includes(t.id)) : [];
+    for (const sel of sels) {
+      const route = r && (r.route === 'cash' || r.route === 'free') ? r.route : 'cash';
+      out.push({ typeId: sel.id, route, t: sel, sub: 'ยาที่เลือก' });
+    }
   } else if (issueMode.mode === 'drug') {
     opd.filter(t => t.drugRule).forEach(t => out.push({ typeId: t.id, t }));
   }
@@ -1714,15 +1733,16 @@ function openPick(p, rec, note, r, head) {
   document.getElementById("pickTitle").textContent = (head && head.title) || "เลือกประเภทคิว";
   const choices = pickChoices(r);
   const isRec = c => !!rec && (rec.noDrug ? !!c.noDrug
-    : c.typeId === rec.typeId && !c.noDrug && (!c.route || !rec.route || c.route === rec.route || (c.t && c.t.payRule === 'dept')));
-  _pick = { p, choices };
+    : c.typeId === rec.typeId && !c.noDrug && (!c.route || !rec.route || c.route === rec.route || (c.t && (c.t.payRule === 'dept' || c.t.payRule === 'drugsel'))));
+  _pick = { p, choices, rec: null };
   document.getElementById('pickPt').innerHTML =
     `<div class="pk-who"><b>${escHtml(p.name || '')}</b><span>HN ${escHtml(p.hn || '-')} · QN ${escHtml(p.qn || '-')}</span></div>` + pickStatsHtml(p, r);
   const recC = choices.find(isRec);
+  _pick.rec = recC || null;
   const recEl = document.getElementById('pickRec');
   recEl.className = 'pick-rec' + (recC ? '' : ' warn');
   recEl.innerHTML = recC
-    ? `⭐ ระบบแนะนำ: <b>${escHtml(recC.t ? recC.t.name : recC.name)}</b>${recC.sub && recC.t && recC.t.payRule === 'dept' ? ' · ' + escHtml(recC.sub) : ''}` +
+    ? `⭐ ระบบแนะนำ: <b>${escHtml(recC.t ? recC.t.name : recC.name)}</b>${recC.sub && recC.t && (recC.t.payRule === 'dept' || recC.t.payRule === 'drugsel') ? ' · ' + escHtml(recC.sub) : ''}` +
       (rec.reason ? `<br><small>${escHtml(rec.reason)}</small>` : '')
     : (note || '⚠ คนไข้ไม่เข้าเงื่อนไขที่ตั้งไว้') + '<br><small>เลือกประเภทคิวเองด้านล่าง</small>';
   // sorted by prefix (1 2 3 … then A B …); the suggestion stays in its place, highlighted
@@ -1763,8 +1783,11 @@ function choosePick(i) {
   document.getElementById('pickOverlay').classList.remove('show');
   if (!c || currentPatient !== _pick.p) return;
   showNotice('', '');
-  if (c.noDrug) getQueue(null, 'cash', { noDrug: true });
-  else getQueue(c.typeId, c.route || null);
+  // the system's suggestion travels with the ticket when staff picked something else (call page "✋ จนท.เลือก")
+  const rc = _pick.rec, nm = x => x ? (x.t ? x.t.name : x.name) : '';
+  const extra = { issuedBy: 'staff', ...(c !== rc ? { sysSuggest: rc ? nm(rc) : '—' } : {}) };
+  if (c.noDrug) getQueue(null, 'cash', { noDrug: true, ...extra });
+  else getQueue(c.typeId, c.route || null, extra);
 }
 // Enter / Esc while the window is open = cancel (caught first, so it never issues a queue or starts a search)
 document.addEventListener('keydown', e => {
@@ -1945,10 +1968,113 @@ function delDeptGroup() {
   _deptGroups.splice(_dg, 1);
   showDeptGroup(Math.min(_dg, _deptGroups.length - 1));
 }
+// ── แยก Prefix ตามยาที่เลือก (drugitems) — groups like the ห้องตรวจ groups ──
+let _drugItems = null, _dsGroups = [], _ds = 0, _dsView = [];
+const drugSelGroupsList = pay => Array.isArray((pay || {}).drugSelGroups) ? pay.drugSelGroups : [];
+function drugSelIdsOf(pay) { return drugSelGroupsList(pay).map(g => g.typeId).filter(Boolean); }
+function dsGroupsFrom(pay) {
+  const gs = drugSelGroupsList(pay).length ? drugSelGroupsList(pay) : [{ name: 'ยาที่เลือก', prefix: 'Y', codes: [], typeId: null }];
+  return gs.map(g => ({ name: g.name || '', prefix: g.prefix || '', codes: new Set(g.codes || []), typeId: g.typeId || null,
+    note: ((queueTypes || []).find(t => t.id === g.typeId) || {}).slipNote || '' }));
+}
+function keepDsGroup() {
+  const g = _dsGroups[_ds];
+  if (!g) return;
+  g.name = document.getElementById('payDsName').value.trim();
+  g.prefix = document.getElementById('payDsPrefix').value.trim();
+  const n = document.getElementById(noteId('drugsel'));
+  if (n) g.note = n.value;
+}
+function showDsGroup(i) {
+  _ds = Math.max(0, Math.min(i, _dsGroups.length - 1));
+  const g = _dsGroups[_ds];
+  document.getElementById('payDsName').value = g.name;
+  document.getElementById('payDsPrefix').value = g.prefix;
+  const n = document.getElementById(noteId('drugsel'));
+  if (n) { n.value = g.note || ''; fitNote(n); }
+  renderDsTabs();
+  renderDsList();
+}
+function renderDsTabs() {
+  document.getElementById('dsTabs').innerHTML = _dsGroups.map((g, i) => `<button type="button" class="dept-tab${i === _ds ? ' on' : ''}" onclick="pickDsGroup(${i})" title="แก้ไขกลุ่มนี้">` +
+      `<b>${escHtml(g.prefix || '?')}</b>${escHtml(g.name || 'กลุ่มที่ ' + (i + 1))} · ${g.codes.size} ยา</button>`).join('') +
+    `<button type="button" class="dept-tab add" onclick="addDsGroup()">＋ เพิ่มกลุ่ม</button>` +
+    (_dsGroups.length > 1 ? `<button type="button" class="dept-tab del" onclick="delDsGroup()">🗑 ลบกลุ่มนี้</button>` : '');
+  document.getElementById('dsCurName').textContent = _dsGroups[_ds]?.name || 'กลุ่มที่ ' + (_ds + 1);
+}
+function pickDsGroup(i) { keepDsGroup(); showDsGroup(i); }
+function addDsGroup() {
+  keepDsGroup();
+  _dsGroups.push({ name: '', prefix: '', codes: new Set(), typeId: null, note: '' });
+  showDsGroup(_dsGroups.length - 1);
+  document.getElementById('payDsName').focus();
+}
+function delDsGroup() {
+  const g = _dsGroups[_ds];
+  if (!g || _dsGroups.length < 2) return;
+  if (!confirm(`ลบกลุ่ม "${g.name || 'กลุ่มที่ ' + (_ds + 1)}" (${g.prefix || '-'})? — คิวที่ออกไปแล้ววันนี้ยังอยู่`)) return;
+  _dsGroups.splice(_ds, 1);
+  showDsGroup(Math.min(_ds, _dsGroups.length - 1));
+}
+function syncDrugSelUI() {
+  const on = document.getElementById('payDrugSelOn').checked;
+  document.getElementById('drugSelBody').style.display = on ? '' : 'none';
+  document.getElementById('payDsCheckNote').textContent = document.getElementById('payDsCheck').checked
+    ? 'เปิด: ตรวจค่าใช้จ่ายเหมือนคิวอื่น — มีค่าใช้จ่ายไปการเงิน ไม่มีไม่ผ่านการเงิน (ห้องยาที่เดินคิวตาม HOSxP ส่งต่อให้เองหลังตรวจยา)'
+    : 'ปิด: เป็นคิวห้องยาธรรมดา — เรียกที่ห้องยาได้เลย ไม่เช็คค่าใช้จ่าย และไม่ส่งไปการเงิน';
+  if (on) loadDrugItems();
+}
+async function loadDrugItems() {
+  if (_drugItems) return renderDsList();
+  renderDsList();   // the saved picks show (as รหัส) while the names load
+  const r = await fetch(`/api/sys/${sysId}/drugitems`).then(x => x.json()).catch(() => ({ success: false, message: 'เชื่อมต่อเซิร์ฟเวอร์ไม่ได้' }));
+  if (!r.success) { document.getElementById('dsList').innerHTML = `<div class="im-edc-msg">⚠ โหลดรายการยาไม่สำเร็จ — ${escHtml(r.message || '')}</div>`; return; }
+  _drugItems = r.drugs;
+  renderDsList();
+}
+const dsLabel = d => `${d.name}${d.strength ? ' ' + d.strength : ''}${d.units ? ' (' + d.units + ')' : ''}`;
+let _dsPicked = [];
+function renderDsList() {
+  const g = _dsGroups[_ds];
+  if (!g) return;
+  _dsPicked = [...g.codes].map(code => {
+    const d = (_drugItems || []).find(x => x.code === code);
+    return { code, label: d ? `${dsLabel(d)} · ${code}` : `รหัส ${code}` };
+  }).sort((a, b) => a.label.localeCompare(b.label, 'th'));
+  document.getElementById('dsPicked').innerHTML = pickedHtml(_dsPicked, 'untickDs');
+  document.getElementById('dsCount').textContent = g.codes.size;
+  const box = document.getElementById('dsList');
+  const q = document.getElementById('dsSearch').value.trim().toLowerCase();
+  if (!_drugItems) { box.innerHTML = '<div class="im-edc-msg">กำลังโหลดรายการยา...</div>'; return; }
+  if (q.length < 2) { box.innerHTML = `<div class="im-edc-msg">พิมพ์ชื่อยา หรือรหัส icode อย่างน้อย 2 ตัวอักษร (ยาที่เปิดใช้งาน ${_drugItems.length.toLocaleString()} รายการ)</div>`; return; }
+  const hits = _drugItems.filter(d => `${d.code} ${d.name} ${d.strength}`.toLowerCase().includes(q));
+  _dsView = hits.slice(0, 80);
+  box.innerHTML = _dsView.length
+    ? _dsView.map((d, i) => {
+        const other = _dsGroups.find((o, j) => j !== _ds && o.codes.has(d.code));
+        const off = d.active ? '' : ' <em>เลิกใช้</em>';
+        return other
+          ? `<label class="im-edc-item taken" title="อยู่ในกลุ่มอื่นแล้ว — ยา 1 รายการอยู่ได้กลุ่มเดียว"><input type="checkbox" disabled/>${escHtml(dsLabel(d))}<small>${escHtml(d.code)}</small><em>${escHtml(other.prefix)} ${escHtml(other.name)}</em></label>`
+          : `<label class="im-edc-item"><input type="checkbox" ${g.codes.has(d.code) ? 'checked' : ''} onchange="tickDs(${i}, this.checked)"/>${escHtml(dsLabel(d))}${off}<small>${escHtml(d.code)}</small></label>`;
+      }).join('') + (hits.length > 80 ? `<div class="im-edc-msg">แสดง 80 จาก ${hits.length} รายการ — พิมพ์ให้เจาะจงขึ้น</div>` : '')
+    : '<div class="im-edc-msg">ไม่พบยาที่ค้นหา</div>';
+}
+function tickDs(i, on) {
+  const d = _dsView[i], g = _dsGroups[_ds];
+  if (d && g) on ? g.codes.add(d.code) : g.codes.delete(d.code);
+  renderDsList();
+  renderDsTabs();
+}
+function untickDs(i) {
+  const g = _dsGroups[_ds];
+  if (g && _dsPicked[i]) g.codes.delete(_dsPicked[i].code);
+  renderDsList();
+  renderDsTabs();
+}
 // ข้อความบนบัตรคิว — one box under each queue row of "ออกคิวตามสิทธิ / ค่าใช้จ่าย" (saved on the queue type;
 // the same note as ตั้งค่า → ประเภทคิว → แก้ไข)
 const NOTE_ROWS = [['cash', 'payCashName'], ['free', 'payFreeName'], ['cashS', 'payCashSName'], ['cashL', 'payCashLName'],
-  ['freeS', 'payFreeSName'], ['freeL', 'payFreeLName'], ['noDrug', 'payNoDrugName'], ['pttype', 'payPtName'], ['dept', 'payDeptName']];
+  ['freeS', 'payFreeSName'], ['freeL', 'payFreeLName'], ['noDrug', 'payNoDrugName'], ['pttype', 'payPtName'], ['dept', 'payDeptName'], ['drugsel', 'payDsName']];
 const noteId = k => 'note_' + k;
 function ensureNoteInputs() {
   for (const [k, nameId] of NOTE_ROWS) {
@@ -1974,7 +2100,7 @@ const fitNotes = () => requestAnimationFrame(() => NOTE_ROWS.forEach(([k]) => fi
 function loadNotes(pay) {
   ensureNoteInputs();
   const typeOf = k => {
-    const id = { pttype: pay.ptTypeId, dept: pay.deptTypeId }[k] ?? pay[k + 'TypeId'];
+    const id = { pttype: pay.ptTypeId, dept: pay.deptTypeId, drugsel: (drugSelGroupsList(pay)[0] || {}).typeId }[k] ?? pay[k + 'TypeId'];
     return (queueTypes || []).find(t => t.id === id) || null;
   };
   for (const [k] of NOTE_ROWS) {
@@ -2032,6 +2158,12 @@ function openIssueMode() {
   ensureNoteInputs();
   showDeptGroup(0);
   syncDeptUI();
+  document.getElementById('payDrugSelOn').checked = pay.drugSelOn === true;
+  document.getElementById('payDsCheck').checked   = pay.drugSelRouteCheck !== false;
+  document.getElementById('dsSearch').value = '';
+  _dsGroups = dsGroupsFrom(pay);
+  showDsGroup(0);
+  syncDrugSelUI();
   document.getElementById('payDrugOn').checked = pay.drugOn === true;
   document.getElementById('payDrugMax').value  = pay.drugMax || 3;
   // settings saved before the minimum existed: suggest 1 (0 drugs is not ยาน้อย) — saved only when staff press บันทึก
@@ -2062,7 +2194,7 @@ function syncIssueModeUI() {
   if (mode === 'pay') { loadPttypes(); loadDepartments(); loadIncomes(); }
 }
 // role boxes (left column) — editable; shown as the tag in the call page's "สถานะ" column
-const PAY_LABEL_DEF = { cash: '💰 ไปการเงิน', free: '✓ ไม่ผ่านการเงิน', dept: '🏥 ห้องตรวจที่เลือก', pttype: '💳 สิทธิที่เลือก',
+const PAY_LABEL_DEF = { cash: '💰 ไปการเงิน', free: '✓ ไม่ผ่านการเงิน', dept: '🏥 ห้องตรวจที่เลือก', drugsel: '💊 ยาที่เลือก', pttype: '💳 สิทธิที่เลือก',
   cashS: '💰 ไปการเงิน · ยาน้อย', cashL: '💰 ไปการเงิน · ยามาก', freeS: '✓ ไม่ผ่านการเงิน · ยาน้อย', freeL: '✓ ไม่ผ่านการเงิน · ยามาก',
   noDrug: '🧾 ไม่มียา · ตรงไปการเงิน' };
 function syncNoDrugUI() {
@@ -2379,6 +2511,10 @@ async function saveIssueMode() {
     ...(keepDeptGroup(), {}),
     deptGroups: _deptGroups.map(g => ({ name: g.name, prefix: g.prefix, codes: [...g.codes], typeId: g.typeId, note: g.note || '' })),
     deptName: (_deptGroups[0] || {}).name || '', deptPrefix: (_deptGroups[0] || {}).prefix || '', deptCodes: [...((_deptGroups[0] || {}).codes || [])],
+    drugSelOn: document.getElementById('payDrugSelOn').checked,
+    drugSelRouteCheck: document.getElementById('payDsCheck').checked,
+    ...(keepDsGroup(), {}),
+    drugSelGroups: _dsGroups.map(g => ({ name: g.name, prefix: g.prefix, codes: [...g.codes], typeId: g.typeId, note: g.note || '' })),
     edcOn: document.getElementById('payEdcOn').checked,
     ptOn: document.getElementById('payPtOn').checked, ptName: v('payPtName'), ptPrefix: v('payPtPrefix'),
     drugOn: document.getElementById('payDrugOn').checked, drugMax: Number(v('payDrugMax')), drugMin: Number(v('payDrugMin')),
@@ -2442,6 +2578,7 @@ function renderCards() {
   // "ตามสิทธิ" → ไปการเงิน / ไม่ผ่านการเงิน (if the chosen mode has no types of its kind, show them all)
   const byIssueMode = queueTypes.filter(t => issueMode.mode === 'drug' ? !!t.drugRule
     : issueMode.mode === 'pay' ? !!t.payRule && (t.payRule === 'dept' ? (issueMode.pay?.deptOn === true && deptIdsOf(issueMode.pay).includes(t.id))
+      : t.payRule === 'drugsel' ? (issueMode.pay?.drugSelOn === true && drugSelIdsOf(issueMode.pay).includes(t.id))
       : t.payRule === 'pttype' ? ptQueueUsed(issueMode.pay) : paySizeTypeInUse(issueMode.pay, t))
     : !t.drugRule && !t.payRule);
   const filteredTypes = (byIssueMode.length ? byIssueMode : queueTypes).filter(t => {
@@ -2793,10 +2930,13 @@ async function browserPrint(data) {
 // ── Issue ticket ──────────────────────────────────────────────────────────
 function getQueue(typeId, payRoute, extra) {
   const isIpdQ = chkIpd.checked;
+  // ออกคิวโดยระบบ (auto) หรือเจ้าหน้าที่กดเลือกเอง: only told apart where the system can pick (ตามจำนวนยา / ตามสิทธิ)
+  extra = { ...(extra || {}) };
+  if (!extra.issuedBy && !isIpdQ && ['pay', 'drug'].includes(issueMode.mode)) extra.issuedBy = 'staff';
   fetch(`/api/sys/${sysId}/get-serial`, {
     method:'POST', headers:{'Content-Type':'application/json'},
     body: JSON.stringify({
-      ...(extra || {}),
+      ...extra,
       typeId,
       payRoute:    payRoute                    || null,
       hn:          currentPatient?.hn          || null,
