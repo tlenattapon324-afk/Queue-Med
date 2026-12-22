@@ -1050,8 +1050,8 @@
       <option value="">เวลาที่ส่งมา (ค่าเริ่มต้น)</option>
       <option value="type">ประเภทคิว</option>
       <option value="qn">QN น้อย → มาก</option>
-      <option value="sizeS">ยาน้อย → ยามาก</option>
-      <option value="sizeL">ยามาก → ยาน้อย</option>
+      <option value="sizeS">ยาน้อย → ยามาก (ตาม Prefix)</option>
+      <option value="sizeL">ยามาก → ยาน้อย (ตาม Prefix)</option>
     </select>
   </label>
   <!-- 🖥 Staff Monitor: what is on the display, every counter, no-shows, next queues — opens in a new tab -->
@@ -1959,15 +1959,17 @@ function sortWaiting(list) {
   const num = v => { const n = parseInt(String(v == null ? '' : v).replace(/\D/g, ''), 10); return Number.isFinite(n) ? n : Infinity; };
   const size = t => { const z = t.drugSize || (queueTypes.find(q => q.id === t.typeId) || {}).drugSize; return z === 'S' ? 0 : z === 'L' ? 1 : 2; };
   const key = {
-    type:  t => [String(t.prefix || ''), 0],
-    qn:    t => [num(t.qn), 0],
-    sizeS: t => [size(t), 0],
-    sizeL: t => [size(t) === 2 ? 2 : 1 - size(t), 0],
+    type:  t => [String(t.prefix || '')],
+    qn:    t => [num(t.qn)],
+    // ยาน้อย / ยามาก: the size first, then one prefix after another, then the queue number inside each prefix
+    sizeS: t => [size(t), t, num(t.number)],
+    sizeL: t => [size(t) === 2 ? 2 : 1 - size(t), t, num(t.number)],
   }[waitSort];
   if (!key) return list;
   const cmp = (a, b) => typeof a === 'number' && typeof b === 'number' ? a - b
     : String(a).localeCompare(String(b), 'th', { numeric: true });
-  return list.map((t, i) => ({ t, i, k: key(t) })).sort((a, b) => cmp(a.k[0], b.k[0]) || a.i - b.i).map(x => x.t);
+  return list.map((t, i) => ({ t, i, k: key(t) })).sort((a, b) => cmp(a.k[0], b.k[0])
+    || (a.k.length > 1 && (byPrefix({ prefix: a.k[1].prefix }, { prefix: b.k[1].prefix }) || cmp(a.k[2], b.k[2]))) || a.i - b.i).map(x => x.t);
 }
 syncWaitSort();
 function renderWaiting() {

@@ -578,6 +578,80 @@
     .ni-types button .sub{font-weight:500;color:var(--muted);font-size:.92rem}
     @media (max-width:640px){.kiosk-toggle-row{grid-auto-flow:row}}
 
+    /* ══ Vivid theme: blue → violet → pink, one colour per tool. Colours only — sizes and layout stay in the rules above ══ */
+    body{--g1:#2563eb; --g2:#7c3aed; --g3:#db2777;
+      --grad:linear-gradient(110deg,var(--g1),var(--g2) 55%,var(--g3)); --hot:linear-gradient(135deg,#f97316,#ec4899)}
+    body.ipd{--g1:#0f766e; --g2:#0d9488; --g3:#2563eb}
+    body:not(.mobile){background:
+      radial-gradient(900px 600px at 0% 12%,color-mix(in srgb,var(--g1) 22%,transparent),transparent 70%),
+      radial-gradient(900px 620px at 100% 8%,color-mix(in srgb,var(--g3) 20%,transparent),transparent 70%),
+      radial-gradient(1000px 620px at 62% 108%,color-mix(in srgb,var(--g2) 24%,transparent),transparent 70%),
+      #f5f4ff;background-attachment:fixed}
+    nav{background:var(--grad);box-shadow:0 4px 18px color-mix(in srgb,var(--g2) 35%,transparent)}
+    nav a{color:rgba(255,255,255,.92)}
+    nav a.active{color:var(--g2);box-shadow:0 4px 12px rgba(30,20,80,.22)}
+    .btn-view,.btn-logout,.nav-ipd-toggle{background:rgba(255,255,255,.16);border-color:rgba(255,255,255,.4)}
+    .btn-issue-mode,.btn-issue-mode b{color:var(--g2)}
+    .btn-issue-mode{border-color:transparent}
+
+    .col{background:rgba(255,255,255,.88);border-color:#fff;box-shadow:0 14px 36px -16px color-mix(in srgb,var(--g2) 42%,transparent)}
+    .ch-ico{background:var(--grad);box-shadow:0 8px 16px -6px color-mix(in srgb,var(--g2) 60%,transparent)}
+    .kiosk-title{background:var(--grad);-webkit-background-clip:text;background-clip:text;color:transparent}
+    .search-card{background:var(--grad);box-shadow:0 12px 26px -12px color-mix(in srgb,var(--g2) 75%,transparent)}
+    .seg{background:rgba(255,255,255,.2)}
+    .seg button{color:#fff}
+    .seg button.on{color:var(--g2);box-shadow:0 3px 8px rgba(30,20,80,.2)}
+    .search-hint{color:rgba(255,255,255,.95)}
+    .search-input:focus{border-color:#fde047;box-shadow:0 0 0 4px rgba(253,224,71,.4)}
+    .btn-search,.btn-confirm{background:var(--hot);transition:filter .15s,transform .15s}
+    .btn-search{border:2px solid rgba(255,255,255,.6)}
+    .btn-search:hover,.btn-confirm:hover{background:var(--hot);filter:brightness(1.07) saturate(1.1)}
+    .btn-search:active,.btn-confirm:active{transform:scale(.97)}
+    .no-camera{background:radial-gradient(circle at 18% 18%,rgba(34,211,238,.4),transparent 48%),radial-gradient(circle at 85% 88%,rgba(236,72,153,.45),transparent 52%),linear-gradient(140deg,#1e1b5e,#4c1d95)}
+    .no-camera .nc-icon{background:rgba(255,255,255,.18);border:1px solid rgba(255,255,255,.3)}
+    .cam-state{background:linear-gradient(90deg,#e0f2fe,#f3e8ff)}
+    .howto b{color:#fff;background:#2563eb}
+    .howto li:nth-child(2) b{background:#7c3aed}
+    .howto li:nth-child(3) b{background:#db2777}
+
+    .pane-empty{border-radius:var(--r-md);background:radial-gradient(circle at 50% 42%,#ede9fe,rgba(252,231,243,.55) 38%,transparent 68%)}
+    .pane-empty .pe-ico{background:var(--grad);box-shadow:0 0 0 12px rgba(255,255,255,.75),0 18px 34px -8px color-mix(in srgb,var(--g2) 65%,transparent);margin-bottom:22px;animation:peFloat 3.6s ease-in-out infinite}
+    @keyframes peFloat{50%{transform:translateY(-7px)}}
+    .pane-empty p{color:#56607c}
+    .pt-card{background:linear-gradient(120deg,#e0ecff,#ede9fe 55%,#fce7f3)}
+    .pt-ava{background:var(--grad)}
+    .q-card{background:linear-gradient(120deg,color-mix(in srgb,var(--tc) 15%,#fff),#fff 75%);border-color:color-mix(in srgb,var(--tc) 45%,#fff)}
+    .q-card:hover{background:linear-gradient(120deg,color-mix(in srgb,var(--tc) 24%,#fff),#fff);box-shadow:0 10px 20px -10px var(--tc)}
+    .qc-icon,.wait-row .wp{box-shadow:0 6px 12px -5px var(--tc,var(--wc))}
+    .confirm-bar{background:var(--grad)}
+    .cb-preview span,.cb-preview small{opacity:.95}
+    .pane-done{background:radial-gradient(circle at 50% 35%,#bbf7d0,#e0f2fe 48%,#fdf2f8)}
+    .btn-next{background:linear-gradient(135deg,#15803d,#0f766e)}
+
+    .col-dash{background:rgba(255,255,255,.88)}
+    .clock{position:relative;overflow:hidden;background:var(--grad);box-shadow:0 12px 26px -12px color-mix(in srgb,var(--g3) 75%,transparent)}
+    .clock::before,.clock::after{content:'';position:absolute;border-radius:50%;background:rgba(255,255,255,.13);pointer-events:none}
+    .clock::before{width:130px;height:130px;right:-28px;top:-52px}
+    .clock::after{width:80px;height:80px;right:66px;bottom:-46px}
+    .clock > *{position:relative;z-index:1}
+    .clock-date{opacity:1}
+    .wait-total b{background:var(--hot);-webkit-background-clip:text;background-clip:text;color:transparent}
+    /* each row carries its type's colour; the line underneath = its share of everyone waiting (--share, renderWaitTile) */
+    .wait-row{position:relative;overflow:hidden;flex-shrink:0;border-color:color-mix(in srgb,var(--wc) 28%,#fff);border-left-color:var(--wc);
+      background:linear-gradient(100deg,color-mix(in srgb,var(--wc) 20%,#fff),color-mix(in srgb,var(--wc) 5%,#fff))}
+    .wait-row::after{content:'';position:absolute;left:0;bottom:0;height:4px;width:var(--share,0%);background:var(--wc);border-radius:0 4px 0 0;transition:width .5s}
+    .wait-row .wc{color:color-mix(in srgb,var(--wc) 62%,#14102e)}
+    .wait-row .wc small{color:#56607c}
+
+    .kiosk-pill{--kc:#0284c7;border-color:#fff;background:linear-gradient(110deg,color-mix(in srgb,var(--kc) 15%,#fff),#fff 70%)}
+    .kiosk-pill:nth-child(2){--kc:#7c3aed}
+    .kiosk-pill.kp-manual{--kc:#ea580c}
+    .kiosk-pill:has(input:checked){border-color:var(--kc)}
+    .kp-icon{background:linear-gradient(135deg,var(--kc),color-mix(in srgb,var(--kc) 55%,#f472b6));box-shadow:0 6px 12px -5px var(--kc)}
+    .dev{border-color:#fff}
+    .dev-item.ok{background:#e3f8ea}.dev-item.warn{background:#fef3c7}.dev-item.bad{background:#fee2e2}
+    @media (prefers-reduced-motion:reduce){.pane-empty .pe-ico{animation:none}.wait-row::after{transition:none}}
+
     /* ══ Mobile mode (📱 in the top menu): one column, thumb-friendly; on a desktop it shows as a phone-width column ══ */
     .btn-view{background:rgba(255,255,255,.1);border:1px solid rgba(255,255,255,.25);color:#fff;border-radius:10px;padding:6px 12px;
       font:inherit;font-size:.9rem;cursor:pointer;white-space:nowrap;margin-left:6px}
@@ -2635,9 +2709,10 @@ function renderWaitTile(types) {
   }
   types = [...types].sort((a, b) => String(a.prefix || '').localeCompare(String(b.prefix || ''), 'th', { numeric: true }));
   const rows = types.map(t => ({ t, n: Number(typeWaiting[t.id]) || 0 }));
-  tot.textContent = rows.reduce((s, r) => s + r.n, 0);
+  const sum = rows.reduce((s, r) => s + r.n, 0);
+  tot.textContent = sum;
   box.innerHTML = rows.length ? rows.map(({ t, n }) => `
-    <div class="wait-row" style="--wc:${t.color || '#4f46e5'}">
+    <div class="wait-row" style="--wc:${t.color || '#4f46e5'};--share:${sum ? Math.round(n / sum * 100) : 0}%">
       <span class="wp" style="background:${t.color || '#4353d6'};color:${inkOn(t.color)}">${escHtml(t.prefix)}</span>
       <span class="wn">${escHtml(t.name)}</span>
       <span class="wc">${n}<small>คน</small></span>
