@@ -578,20 +578,20 @@
     .ni-types button .sub{font-weight:500;color:var(--muted);font-size:.92rem}
     @media (max-width:640px){.kiosk-toggle-row{grid-auto-flow:row}}
 
-    /* ══ Vivid theme: blue → violet → pink, one colour per tool. Colours only — sizes and layout stay in the rules above ══ */
-    body{--g1:#2563eb; --g2:#7c3aed; --g3:#db2777;
-      --grad:linear-gradient(110deg,var(--g1),var(--g2) 55%,var(--g3)); --hot:linear-gradient(135deg,#f97316,#ec4899)}
-    body.ipd{--g1:#0f766e; --g2:#0d9488; --g3:#2563eb}
+    /* ══ Vivid theme: sky blue → cyan → teal (bright, no purple), one colour per tool. Colours only — sizes and layout stay in the rules above ══ */
+    body{--g1:#0284c7; --g2:#0891b2; --g3:#0d9488;
+      --grad:linear-gradient(110deg,var(--g1),var(--g2) 55%,var(--g3)); --hot:linear-gradient(135deg,#f97316,#f43f5e)}
+    body.ipd{--g1:#15803d; --g2:#0d9488; --g3:#4d7c0f}
     body:not(.mobile){background:
       radial-gradient(900px 600px at 0% 12%,color-mix(in srgb,var(--g1) 22%,transparent),transparent 70%),
       radial-gradient(900px 620px at 100% 8%,color-mix(in srgb,var(--g3) 20%,transparent),transparent 70%),
       radial-gradient(1000px 620px at 62% 108%,color-mix(in srgb,var(--g2) 24%,transparent),transparent 70%),
-      #f5f4ff;background-attachment:fixed}
+      #f3fbfd;background-attachment:fixed}
     nav{background:var(--grad);box-shadow:0 4px 18px color-mix(in srgb,var(--g2) 35%,transparent)}
     nav a{color:rgba(255,255,255,.92)}
-    nav a.active{color:var(--g2);box-shadow:0 4px 12px rgba(30,20,80,.22)}
+    nav a.active{color:var(--g1);box-shadow:0 4px 12px rgba(30,20,80,.22)}
     .btn-view,.btn-logout,.nav-ipd-toggle{background:rgba(255,255,255,.16);border-color:rgba(255,255,255,.4)}
-    .btn-issue-mode,.btn-issue-mode b{color:var(--g2)}
+    .btn-issue-mode,.btn-issue-mode b{color:var(--g1)}
     .btn-issue-mode{border-color:transparent}
 
     .col{background:rgba(255,255,255,.88);border-color:#fff;box-shadow:0 14px 36px -16px color-mix(in srgb,var(--g2) 42%,transparent)}
@@ -600,32 +600,32 @@
     .search-card{background:var(--grad);box-shadow:0 12px 26px -12px color-mix(in srgb,var(--g2) 75%,transparent)}
     .seg{background:rgba(255,255,255,.2)}
     .seg button{color:#fff}
-    .seg button.on{color:var(--g2);box-shadow:0 3px 8px rgba(30,20,80,.2)}
+    .seg button.on{color:var(--g1);box-shadow:0 3px 8px rgba(30,20,80,.2)}
     .search-hint{color:rgba(255,255,255,.95)}
     .search-input:focus{border-color:#fde047;box-shadow:0 0 0 4px rgba(253,224,71,.4)}
     .btn-search,.btn-confirm{background:var(--hot);transition:filter .15s,transform .15s}
     .btn-search{border:2px solid rgba(255,255,255,.6)}
     .btn-search:hover,.btn-confirm:hover{background:var(--hot);filter:brightness(1.07) saturate(1.1)}
     .btn-search:active,.btn-confirm:active{transform:scale(.97)}
-    .no-camera{background:radial-gradient(circle at 18% 18%,rgba(34,211,238,.4),transparent 48%),radial-gradient(circle at 85% 88%,rgba(236,72,153,.45),transparent 52%),linear-gradient(140deg,#1e1b5e,#4c1d95)}
+    .no-camera{background:radial-gradient(circle at 18% 18%,rgba(56,189,248,.45),transparent 48%),radial-gradient(circle at 85% 88%,rgba(45,212,191,.45),transparent 52%),linear-gradient(140deg,#075985,#0891b2)}
     .no-camera .nc-icon{background:rgba(255,255,255,.18);border:1px solid rgba(255,255,255,.3)}
-    .cam-state{background:linear-gradient(90deg,#e0f2fe,#f3e8ff)}
-    .howto b{color:#fff;background:#2563eb}
-    .howto li:nth-child(2) b{background:#7c3aed}
-    .howto li:nth-child(3) b{background:#db2777}
+    .cam-state{background:linear-gradient(90deg,#e0f2fe,#ccfbf1)}
+    .howto b{color:#fff;background:#0284c7}
+    .howto li:nth-child(2) b{background:#0891b2}
+    .howto li:nth-child(3) b{background:#0d9488}
 
-    .pane-empty{border-radius:var(--r-md);background:radial-gradient(circle at 50% 42%,#ede9fe,rgba(252,231,243,.55) 38%,transparent 68%)}
+    .pane-empty{border-radius:var(--r-md);background:radial-gradient(circle at 50% 42%,#e0f2fe,rgba(204,251,241,.55) 38%,transparent 68%)}
     .pane-empty .pe-ico{background:var(--grad);box-shadow:0 0 0 12px rgba(255,255,255,.75),0 18px 34px -8px color-mix(in srgb,var(--g2) 65%,transparent);margin-bottom:22px;animation:peFloat 3.6s ease-in-out infinite}
     @keyframes peFloat{50%{transform:translateY(-7px)}}
     .pane-empty p{color:#56607c}
-    .pt-card{background:linear-gradient(120deg,#e0ecff,#ede9fe 55%,#fce7f3)}
+    .pt-card{background:linear-gradient(120deg,#e0f2fe,#cffafe 55%,#d1fae5)}
     .pt-ava{background:var(--grad)}
     .q-card{background:linear-gradient(120deg,color-mix(in srgb,var(--tc) 15%,#fff),#fff 75%);border-color:color-mix(in srgb,var(--tc) 45%,#fff)}
     .q-card:hover{background:linear-gradient(120deg,color-mix(in srgb,var(--tc) 24%,#fff),#fff);box-shadow:0 10px 20px -10px var(--tc)}
     .qc-icon,.wait-row .wp{box-shadow:0 6px 12px -5px var(--tc,var(--wc))}
     .confirm-bar{background:var(--grad)}
     .cb-preview span,.cb-preview small{opacity:.95}
-    .pane-done{background:radial-gradient(circle at 50% 35%,#bbf7d0,#e0f2fe 48%,#fdf2f8)}
+    .pane-done{background:radial-gradient(circle at 50% 35%,#bbf7d0,#e0f2fe 48%,#f0fdfa)}
     .btn-next{background:linear-gradient(135deg,#15803d,#0f766e)}
 
     .col-dash{background:rgba(255,255,255,.88)}
@@ -640,17 +640,87 @@
     .wait-row{position:relative;overflow:hidden;flex-shrink:0;border-color:color-mix(in srgb,var(--wc) 28%,#fff);border-left-color:var(--wc);
       background:linear-gradient(100deg,color-mix(in srgb,var(--wc) 20%,#fff),color-mix(in srgb,var(--wc) 5%,#fff))}
     .wait-row::after{content:'';position:absolute;left:0;bottom:0;height:4px;width:var(--share,0%);background:var(--wc);border-radius:0 4px 0 0;transition:width .5s}
-    .wait-row .wc{color:color-mix(in srgb,var(--wc) 62%,#14102e)}
+    .wait-row .wc{color:color-mix(in srgb,var(--wc) 62%,#0b2530)}
     .wait-row .wc small{color:#56607c}
 
     .kiosk-pill{--kc:#0284c7;border-color:#fff;background:linear-gradient(110deg,color-mix(in srgb,var(--kc) 15%,#fff),#fff 70%)}
-    .kiosk-pill:nth-child(2){--kc:#7c3aed}
+    .kiosk-pill:nth-child(2){--kc:#059669}
     .kiosk-pill.kp-manual{--kc:#ea580c}
     .kiosk-pill:has(input:checked){border-color:var(--kc)}
-    .kp-icon{background:linear-gradient(135deg,var(--kc),color-mix(in srgb,var(--kc) 55%,#f472b6));box-shadow:0 6px 12px -5px var(--kc)}
+    .kp-icon{background:linear-gradient(135deg,var(--kc),color-mix(in srgb,var(--kc) 60%,#5eead4));box-shadow:0 6px 12px -5px var(--kc)}
     .dev{border-color:#fff}
     .dev-item.ok{background:#e3f8ea}.dev-item.warn{background:#fef3c7}.dev-item.bad{background:#fee2e2}
     @media (prefers-reduced-motion:reduce){.pane-empty .pe-ico{animation:none}.wait-row::after{transition:none}}
+
+    /* ── empty pane extras: radar icon, greeting, steps, latest tickets, rotating tip ── */
+    .pane-empty{justify-content:center;gap:10px}
+    .pe-hero{position:relative;display:flex;align-items:center;justify-content:center;margin-bottom:8px}
+    .pe-hero .pe-ico{margin-bottom:0;position:relative;z-index:1}
+    .pe-ring{position:absolute;inset:-6px;border-radius:32px;border:2px solid color-mix(in srgb,var(--g2,#0891b2) 55%,transparent);animation:peRing 2.8s ease-out infinite}
+    .pe-ring.r2{animation-delay:1.4s}
+    @keyframes peRing{0%{transform:scale(.85);opacity:.9}100%{transform:scale(1.7);opacity:0}}
+    .pe-hello{font-family:'Prompt',sans-serif;font-weight:600;font-size:1rem;color:var(--g1,#0284c7);background:#fff;border-radius:999px;padding:4px 14px;
+      box-shadow:0 4px 14px -6px color-mix(in srgb,var(--g1,#0284c7) 50%,transparent)}
+    .pane-empty p{max-width:520px}
+    .pe-steps{display:grid;grid-template-columns:repeat(3,minmax(0,170px));gap:12px;margin-top:10px}
+    .pe-step{position:relative;display:flex;flex-direction:column;align-items:center;gap:6px;padding:16px 10px 12px;border-radius:16px;background:#fff;
+      border:1.5px solid color-mix(in srgb,var(--sc) 30%,#fff);color:var(--ink);font-size:.92rem;line-height:1.35;
+      box-shadow:0 10px 22px -14px var(--sc);animation:peIn .5s both;transition:transform .2s,box-shadow .2s}
+    .pe-step:nth-child(2){animation-delay:.08s}.pe-step:nth-child(3){animation-delay:.16s}
+    .pe-step:hover{transform:translateY(-4px);box-shadow:0 16px 26px -14px var(--sc)}
+    .pe-step b{position:absolute;top:-11px;left:50%;transform:translateX(-50%);width:24px;height:24px;border-radius:50%;background:var(--sc);color:#fff;
+      font-size:.8rem;display:flex;align-items:center;justify-content:center;box-shadow:0 0 0 3px #fff}
+    .pe-si{font-size:1.7rem;width:52px;height:52px;border-radius:15px;display:flex;align-items:center;justify-content:center;
+      background:color-mix(in srgb,var(--sc) 14%,#fff)}
+    .pe-step:not(:last-child)::after{content:'›';position:absolute;right:-12px;top:50%;transform:translateY(-50%);color:var(--sc);font-size:1.5rem;font-weight:700}
+    .pe-feed{width:100%;max-width:640px;margin-top:12px}
+    .pe-feed[hidden]{display:none}
+    .pe-feed-h{font-weight:700;color:var(--navy);font-size:.9rem;margin-bottom:8px}
+    .pe-chips{display:flex;flex-wrap:wrap;justify-content:center;gap:8px}
+    .pe-chip{display:flex;align-items:center;gap:8px;background:#fff;border-radius:12px;padding:6px 12px 6px 6px;border:1px solid color-mix(in srgb,var(--cc) 30%,#fff);
+      box-shadow:0 6px 14px -10px var(--cc);font-size:.85rem;color:var(--muted)}
+    .pe-chip b{background:var(--cc);color:#fff;border-radius:8px;padding:3px 9px;font-family:'Prompt',sans-serif;font-size:1rem;letter-spacing:.5px}
+    .pe-chip.new{animation:peChip 1.2s ease-out}
+    @keyframes peChip{0%{transform:scale(.6);opacity:0}40%{transform:scale(1.08);opacity:1;box-shadow:0 0 0 6px color-mix(in srgb,var(--cc) 25%,transparent)}100%{transform:scale(1)}}
+    .pe-tip{margin-top:10px;font-size:.88rem;color:#0f766e;background:#ecfeff;border:1px dashed #67e8f9;border-radius:999px;padding:5px 16px;transition:opacity .4s}
+    .pe-tip.fade{opacity:0}
+    @keyframes peIn{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
+    @media (max-height:950px){.pe-feed{margin-top:6px}.pe-step{padding:12px 8px 10px}.pe-si{width:44px;height:44px;font-size:1.4rem}}
+    body.mobile .pe-steps{grid-template-columns:repeat(3,1fr);gap:8px}
+    body.mobile .pe-step{font-size:.78rem;padding:12px 4px 8px}
+    body.mobile .pe-step::after{display:none}
+    body.mobile .pe-ring,body.mobile .pe-tip{display:none}
+    @media (prefers-reduced-motion:reduce){.pe-ring,.pe-step,.pe-chip.new{animation:none}.pe-ring{display:none}}
+
+    /* ── live touches: counters that roll, a burst when a ticket is issued, the latest calls ── */
+    .wait-row.bump .wc{animation:wBump .7s ease-out}
+    .wait-row.bump{animation:wFlash 1s ease-out}
+    @keyframes wBump{30%{transform:scale(1.35)}100%{transform:scale(1)}}
+    @keyframes wFlash{0%{box-shadow:0 0 0 0 color-mix(in srgb,var(--wc) 55%,transparent)}100%{box-shadow:0 0 0 10px transparent}}
+    .wait-total b.bump{display:inline-block;animation:wBump .7s ease-out}
+    .pane-done{position:relative;overflow:hidden}
+    .pd-num{animation:pdPop .6s cubic-bezier(.2,1.6,.4,1) both}
+    @keyframes pdPop{from{transform:scale(.4);opacity:0}to{transform:scale(1);opacity:1}}
+    .burst{position:absolute;left:50%;top:42%;width:10px;height:14px;border-radius:3px;pointer-events:none;z-index:0;
+      animation:burst 1.5s cubic-bezier(.15,.7,.3,1) forwards}
+    .pane-done > *:not(.burst){position:relative;z-index:1}
+    @keyframes burst{0%{transform:translate(-50%,-50%) rotate(0);opacity:1}
+      100%{transform:translate(calc(-50% + var(--x)),calc(-50% + var(--y))) rotate(var(--r));opacity:0}}
+    .last-call{margin-top:auto;flex-shrink:0;border-radius:var(--r-md);padding:12px;background:linear-gradient(135deg,#ecfeff,#f0fdfa);border:1px solid #a5f3fc}
+    .last-call[hidden]{display:none}
+    .lc-h{display:flex;align-items:baseline;justify-content:space-between;font-weight:700;color:var(--navy);margin-bottom:8px;font-family:'Prompt',sans-serif}
+    .lc-h small{font-weight:500;color:#0e7490;font-size:.75rem}
+    .lc-list{display:flex;flex-direction:column;gap:6px}
+    .lc-item{display:flex;align-items:center;gap:10px;background:#fff;border-radius:10px;padding:6px 10px;font-size:.88rem;color:var(--muted)}
+    .lc-item b{min-width:84px;text-align:center;background:var(--cc);color:#fff;border-radius:8px;padding:3px 8px;font-family:'Prompt',sans-serif;font-size:1.05rem;letter-spacing:.5px}
+    .lc-item span{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:var(--ink);font-weight:600}
+    .lc-item:first-child{box-shadow:0 0 0 2px var(--cc)}
+    .lc-item.new{animation:lcIn .8s ease-out}
+    @keyframes lcIn{0%{transform:translateX(30px);opacity:0}60%{transform:translateX(-4px);opacity:1}100%{transform:none}}
+    @media (max-height:950px){.lc-item:nth-child(3){display:none}}
+    @media (max-height:860px){.last-call{display:none}}   /* short screens: the waiting list keeps the room */
+    body.mobile .last-call{display:none}
+    @media (prefers-reduced-motion:reduce){.wait-row.bump,.wait-row.bump .wc,.wait-total b.bump,.pd-num,.lc-item.new{animation:none}.burst{display:none}}
 
     /* ══ Mobile mode (📱 in the top menu): one column, thumb-friendly; on a desktop it shows as a phone-width column ══ */
     .btn-view{background:rgba(255,255,255,.1);border:1px solid rgba(255,255,255,.25);color:#fff;border-radius:10px;padding:6px 12px;
@@ -822,9 +892,21 @@
     <section class="col col-issue">
       <!-- nothing looked up yet -->
       <div class="pane-empty" id="paneEmpty">
-        <div class="pe-ico">🪪</div>
-        <h3>ยังไม่มีข้อมูลผู้ป่วย</h3>
-        <p>ค้นหาด้วย QN / HN หรือสแกนบาร์โค้ด<br>ข้อมูลผู้ป่วยจะแสดงที่นี่ให้ตรวจสอบก่อนออกบัตรคิว</p>
+        <div class="pe-hero"><i class="pe-ring"></i><i class="pe-ring r2"></i><div class="pe-ico">🪪</div></div>
+        <div class="pe-hello" id="peHello">สวัสดี 👋</div>
+        <h3>พร้อมรับผู้ป่วยคนถัดไป</h3>
+        <p>ค้นหาด้วย QN / HN หรือสแกนบาร์โค้ด — ข้อมูลผู้ป่วยจะแสดงที่นี่ให้ตรวจสอบก่อนออกบัตรคิว</p>
+        <div class="pe-steps">
+          <div class="pe-step" style="--sc:#0284c7"><b>1</b><span class="pe-si">🔍</span><span>สแกน / กรอก<br>QN หรือ HN</span></div>
+          <div class="pe-step" style="--sc:#0891b2"><b>2</b><span class="pe-si">👀</span><span>ตรวจชื่อ<br>เลือกประเภทคิว</span></div>
+          <div class="pe-step" style="--sc:#0d9488"><b>3</b><span class="pe-si">🎫</span><span>ยืนยัน<br>รับบัตรคิว</span></div>
+        </div>
+        <!-- the latest tickets of this room (any kiosk) — queue number, type and time only, no patient names -->
+        <div class="pe-feed" id="peFeedBox" hidden>
+          <div class="pe-feed-h">⚡ ออกคิวล่าสุด</div>
+          <div class="pe-chips" id="peFeed"></div>
+        </div>
+        <div class="pe-tip" id="peTip"></div>
       </div>
 
       <!-- ticket issued -->
@@ -894,6 +976,11 @@
         <span class="live"><i></i>Real-time</span>
       </div>
       <div class="wait-list" id="waitList"></div>
+      <!-- the latest calls of this room (any counter) — live -->
+      <div class="last-call" id="lastCallBox" hidden>
+        <div class="lc-h"><span>🔔 เรียกล่าสุด</span><small>อัปเดตทันที</small></div>
+        <div class="lc-list" id="lastCallList"></div>
+      </div>
     </aside>
   </div>
 
@@ -2710,14 +2797,19 @@ function renderWaitTile(types) {
   types = [...types].sort((a, b) => String(a.prefix || '').localeCompare(String(b.prefix || ''), 'th', { numeric: true }));
   const rows = types.map(t => ({ t, n: Number(typeWaiting[t.id]) || 0 }));
   const sum = rows.reduce((s, r) => s + r.n, 0);
+  const prevSum = Number(tot.textContent) || 0;
   tot.textContent = sum;
+  if (_wPrevSeen && prevSum !== sum) { tot.classList.remove('bump'); void tot.offsetWidth; tot.classList.add('bump'); }
   box.innerHTML = rows.length ? rows.map(({ t, n }) => `
-    <div class="wait-row" style="--wc:${t.color || '#4f46e5'};--share:${sum ? Math.round(n / sum * 100) : 0}%">
+    <div class="wait-row${_wPrevSeen && _wPrev[t.id] !== undefined && _wPrev[t.id] !== n ? ' bump' : ''}" style="--wc:${t.color || '#4f46e5'};--share:${sum ? Math.round(n / sum * 100) : 0}%">
       <span class="wp" style="background:${t.color || '#4353d6'};color:${inkOn(t.color)}">${escHtml(t.prefix)}</span>
       <span class="wn">${escHtml(t.name)}</span>
       <span class="wc">${n}<small>คน</small></span>
     </div>`).join('') : '<div class="wait-empty">ยังไม่มีประเภทคิว</div>';
+  rows.forEach(({ t, n }) => _wPrev[t.id] = n);
+  _wPrevSeen = rows.length > 0;
 }
+var _wPrev = {}, _wPrevSeen = false;
 
 // ══ 3-column kiosk: one search box · select → preview → confirm · issued panel · device status ══
 var _selType = null, _lastIssued = null, _searchMode = 'auto';
@@ -2792,6 +2884,7 @@ function showDone(t, who, toSys) {
   const note = () => (toSys ? `ส่งไปที่ ${toSys.name} · ` : '') + (_printWarn || (auto ? 'พิมพ์บัตรคิวแล้ว' : 'ยังไม่ได้พิมพ์ — กด "พิมพ์บัตรคิว" เพื่อพิมพ์'));
   document.getElementById('paneDone').hidden = false;
   document.getElementById('paneEmpty').hidden = true;
+  doneBurst(color);
   // back to "ready" on its own — the next patient can be scanned / typed at any time meanwhile
   clearInterval(_doneTimer);
   let left = DONE_SECONDS;
@@ -2802,6 +2895,20 @@ function showDone(t, who, toSys) {
     if (left-- <= 0) closeDone();
   };
   tick(); _doneTimer = setInterval(tick, 1000);
+}
+// a short burst of colour behind the new queue number (skipped when Windows asks for less motion)
+function doneBurst(color) {
+  const pane = document.getElementById('paneDone');
+  if (!pane || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  pane.querySelectorAll('.burst').forEach(e => e.remove());
+  const cols = [color, '#0ea5e9', '#14b8a6', '#f97316', '#facc15', '#f43f5e'];
+  for (let i = 0; i < 28; i++) {
+    const b = document.createElement('i'), a = Math.PI * 2 * i / 28 + Math.random() * .3, d = 140 + Math.random() * 180;
+    b.className = 'burst';
+    b.style.cssText = `background:${cols[i % cols.length]};--x:${Math.cos(a) * d}px;--y:${Math.sin(a) * d * .7}px;--r:${Math.random() * 720 - 360}deg;animation-delay:${Math.random() * .12}s`;
+    pane.appendChild(b);
+  }
+  setTimeout(() => pane.querySelectorAll('.burst').forEach(e => e.remove()), 1800);
 }
 var _doneTimer = null;
 const DONE_SECONDS = 6;
@@ -2869,6 +2976,49 @@ function tickClock() {
   if (d) d.textContent = now.toLocaleDateString('th-TH', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
 }
 tickClock(); setInterval(tickClock, 1000);
+
+// ── empty pane: greeting by time of day · latest tickets of this room · a rotating tip ──
+function peGreet() {
+  const h = new Date().getHours(), el = document.getElementById('peHello');
+  if (el) el.textContent = h < 12 ? 'สวัสดีตอนเช้า ☀️' : h < 16 ? 'สวัสดีตอนบ่าย 🌤' : h < 19 ? 'สวัสดีตอนเย็น 🌇' : 'สวัสดีตอนค่ำ 🌙';
+}
+peGreet(); setInterval(peGreet, 60000);
+var _peFeed = [];
+function peFeedAdd(list, fresh) {
+  for (const t of list || []) {
+    if (!t || !t.display || (t.mode || 'opd') !== (chkIpd.checked ? 'ipd' : 'opd')) continue;
+    if (_peFeed.some(x => x.display === t.display)) continue;
+    _peFeed.push({ display: t.display, typeName: t.typeName || '', color: t.color || '#0891b2', at: String(t.issuedAt || '').slice(0, 5), ts: t.issuedTs || t._ts || 0, fresh });
+  }
+  _peFeed.sort((a, b) => b.ts - a.ts); _peFeed = _peFeed.slice(0, 6);
+  const box = document.getElementById('peFeedBox'), el = document.getElementById('peFeed');
+  if (!box || !el) return;
+  box.hidden = !_peFeed.length;
+  el.innerHTML = _peFeed.map(x => `<span class="pe-chip${x.fresh ? ' new' : ''}" style="--cc:${x.color}" title="${escHtml(x.typeName)}"><b>${escHtml(x.display)}</b>${escHtml(x.typeName.length > 16 ? x.typeName.slice(0, 15) + '…' : x.typeName)}${x.at ? ' · ' + escHtml(x.at) : ''}</span>`).join('');
+  _peFeed.forEach(x => x.fresh = false);
+}
+fetch(`/api/sys/${sysId}/status`).then(r => r.json()).then(d => peFeedAdd([...(d.allWaiting || []), ...(d.allServed || [])], false)).catch(() => {});
+socket.on('queue_issued', ({ ticket }) => peFeedAdd([ticket], true));
+function renderLastCalls(served, freshDisplay) {
+  const mode = chkIpd.checked ? 'ipd' : 'opd';
+  const list = (served || []).filter(t => t && t.display && (t.mode || 'opd') === mode).sort((a, b) => (b._ts || 0) - (a._ts || 0)).slice(0, 3);
+  const box = document.getElementById('lastCallBox'), el = document.getElementById('lastCallList');
+  if (!box || !el) return;
+  box.hidden = !list.length;
+  el.innerHTML = list.map((t, i) => `<div class="lc-item${i === 0 && t.display === freshDisplay ? ' new' : ''}" style="--cc:${t.color || '#0891b2'}">
+    <b>${escHtml(t.display)}</b><span>${escHtml(t.counterName || t.typeName || '')}</span>${escHtml(String(t.calledAt || '').slice(0, 5))}</div>`).join('');
+}
+fetch(`/api/sys/${sysId}/status`).then(r => r.json()).then(d => renderLastCalls(d.allServed)).catch(() => {});
+socket.on('queue_called', d => renderLastCalls(d.allServed, d.calledQueue && d.calledQueue.display));
+const PE_TIPS = ['💡 ยิงบาร์โค้ด HN จากบัตรได้ทันที ไม่ต้องคลิกช่องค้นหา', '💡 เลข 6 หลักขึ้นไประบบค้นเป็น HN น้อยกว่านั้นเป็น QN',
+  '💡 กด Enter หลังพิมพ์เลขเพื่อค้นหา', '💡 เปิด “เลือกคิวเอง” เมื่อต้องการเลือกประเภทคิวด้วยตัวเอง', '💡 ตัวเลขด้านขวาอัปเดตทันทีเมื่อมีการออกหรือเรียกคิว'];
+var _peTipI = 0;
+function peTip() {
+  const el = document.getElementById('peTip'); if (!el) return;
+  el.classList.add('fade');
+  setTimeout(() => { el.textContent = PE_TIPS[_peTipI++ % PE_TIPS.length]; el.classList.remove('fade'); }, 400);
+}
+peTip(); setInterval(peTip, 7000);
 
 // ── Apply screen config ───────────────────────────────────────────────────
 // Colours are fixed in the stylesheet (light-blue kiosk theme); only font, sizes and visibility are configurable.

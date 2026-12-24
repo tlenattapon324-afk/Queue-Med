@@ -64,6 +64,26 @@ app.get('/manifest.webmanifest', (req, res) => {
 });
 // the service worker must be served from the site root to cover every page
 app.get('/sw.js', (req, res, next) => { res.setHeader('Service-Worker-Allowed', '/'); res.setHeader('Cache-Control', 'no-cache'); next(); });
+// ── โหมดทดสอบ: a file named "test-mode" in the data folder (or QUEUE_TEST_MODE=1) ─────────────────
+// For trying the system on a second PC that points at the live database: HOSxP is still read as usual, but
+// nothing is written to the shared history tables (app_queue_opd / app_queue_events) — they have no column
+// saying which server wrote a row, so a test machine's sys_id 25 would mix into the real one's reports and
+// could even update a real row with the same queue number. Every page shows an orange "โหมดทดสอบ" strip.
+const TEST_MODE = process.env.QUEUE_TEST_MODE === '1' || fs.existsSync(path.join(APP_DIR, 'data', 'test-mode'));
+if (TEST_MODE) {
+  const BANNER = '<div id="qTestBanner" style="position:fixed;left:50%;bottom:10px;transform:translateX(-50%);z-index:99999;' +
+    'background:repeating-linear-gradient(135deg,#f97316 0 14px,#ea580c 14px 28px);color:#fff;font:700 14px/1.4 Sarabun,Tahoma,sans-serif;' +
+    'padding:6px 18px;border-radius:999px;box-shadow:0 6px 18px rgba(234,88,12,.45);pointer-events:none;white-space:nowrap">' +
+    '🧪 โหมดทดสอบ — เครื่องนี้ไม่บันทึกประวัติคิวลงฐานข้อมูลกลาง</div>';
+  app.use((req, res, next) => {
+    if (req.method !== 'GET') return next();
+    const p = req.path === '/' ? '/index.html' : req.path;
+    if (!p.endsWith('.html')) return next();
+    const file = path.join(PUBLIC_DIR, path.normalize(p).replace(/^([\\/]*\.\.)+/, ''));
+    if (!file.startsWith(PUBLIC_DIR) || !fs.existsSync(file)) return next();
+    res.type('html').set('Cache-Control', 'no-cache').send(fs.readFileSync(file, 'utf8').replace(/<\/body>/i, BANNER + '</body>'));
+  });
+}
 app.use(express.static(PUBLIC_DIR));
 app.use(express.json({ limit: '5mb' })); // print config may carry a logo image
 
@@ -276,6 +296,7 @@ app.get('/api/hospital-name', async (req, res) => {
 
 // ── DB helpers (fire-and-forget queue logging) ────────────────────────────
 function dbFire(fn) {
+  if (TEST_MODE) return;                       // โหมดทดสอบ: never write the shared history tables
   const cfg = loadDbConfig();
   if (!cfg.host) return;
   (async () => {
@@ -3602,6 +3623,7 @@ app.get('/api/db/check-tables', requireAdmin, handleCheckTables);
 app.post('/api/db/check-tables', requireAdmin, handleCheckTables);
 
 app.post('/api/db/migrate', requireAdmin, async (req, res) => {
+  if (TEST_MODE) return res.json({ success: false, message: 'เครื่องนี้อยู่ในโหมดทดสอบ — ไม่สร้าง/แก้ตารางในฐานข้อมูล' });
   const cfg = connCfgFrom(req);
   if (!cfg.host) return res.json({ success: false, message: 'ยังไม่ได้ตั้งค่าการเชื่อมต่อฐานข้อมูล' });
   let step = 'connect';
@@ -3966,5 +3988,6 @@ server.listen(PORT, '0.0.0.0', () => {
     for (const i of n) { if (i.family === 'IPv4' && !i.internal) lanIps.push(i.address); }
   }
   console.log(`ระบบคิว  http://localhost:${PORT}`);
+  if (TEST_MODE) console.log("TEST MODE - no writes to app_queue_opd / app_queue_events (delete data/test-mode to turn off)");
   if (lanIps.length) console.log(`LAN      http://${lanIps[0]}:${PORT}  (เปิดจากเครื่องอื่นบน LAN)`);
 });

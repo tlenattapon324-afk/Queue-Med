@@ -376,6 +376,29 @@
     .clr-pair button:hover{background:#1e3a5f}
     .clr-pair.theme input[type=color]{opacity:.45}
     .board-row-q .board-num{font-size:var(--board-row-fs,4.5vw)}
+    .board-row-q .bt-lbl{font-weight:800;color:var(--board-ctr-clr,var(--accent));opacity:.85;font-size:var(--bt-lbl-fs,1.1vw);line-height:1.1;margin-bottom:.2em;text-align:center}
+    .board-row-ctr.bt-on{background:var(--bt-on-bg,var(--board-ctr-bg,var(--cell)))}
+    .board-row-ctr.bt-empty{opacity:var(--bt-idle-op,.45);background:var(--bt-idle-bg,var(--board-ctr-bg,var(--cell)))}
+    .board-row-q.bt-idle-q{background:var(--bt-idle-q-bg,var(--board-q-bg,var(--cell)))}
+    .board-row-ctr .bt-badge{display:inline-flex;align-items:center;justify-content:center;font-size:.85em;min-width:1.7em;height:1.7em;max-height:88%;padding:0 .55em;box-sizing:border-box;border-radius:999px;font-weight:800;line-height:1;box-shadow:0 2px 6px rgba(0,0,0,.18)}
+    .board-row-ctr.bt-badge-cell{opacity:1}
+    .board-row-ctr.bt-badge-cell.bt-empty .bt-badge{opacity:var(--bt-idle-op,.45)}
+    .bt-row-clr{display:flex;align-items:center;gap:6px;margin-top:6px;font-size:.78rem;color:#9ca3af;flex-wrap:wrap}
+    .bt-row-clr label{display:flex;align-items:center;gap:4px}
+    .bt-row-clr input[type=color]{width:34px;height:24px;border:1px solid #1e3a5f;border-radius:6px;background:#0f1923;padding:1px;cursor:pointer}
+    .bt-row-clr input.unset{opacity:.3}
+    .bt-row-clr button{background:none;border:1px solid #1e3a5f;color:#90caf9;border-radius:6px;padding:3px 7px;font-size:.7rem;cursor:pointer;font-family:inherit}
+    .bt-row-ctr{display:flex;align-items:center;gap:6px;margin-top:6px;font-size:.8rem;color:#9ca3af}
+    .bt-row-ctr select{flex:1;background:#0b1520;color:#e5e7eb;border:1px solid #1e3a5f;border-radius:7px;padding:4px 6px}
+    .bt-row{background:#0f1923;border:1px solid #1e3a5f;border-radius:9px;padding:8px 10px;margin-bottom:8px}
+    .bt-row-top{display:flex;align-items:center;gap:6px;margin-bottom:6px}
+    .bt-row-top b{color:#6ee7b7;font-size:.85rem;white-space:nowrap}
+    .bt-row-top input{flex:1;min-width:0}
+    .bt-pfx{display:flex;flex-wrap:wrap;gap:6px}
+    .bt-pfx label{display:flex;align-items:center;gap:5px;cursor:pointer;padding:3px 8px;border-radius:999px;border:1px solid #1e3a5f;font-size:.8rem;color:#ccc}
+    .bt-pfx label.on{border-color:#34d399;background:rgba(52,211,153,.12);color:#fff}
+    .bt-pfx label.taken{opacity:.45}
+    .bt-pfx i{font-style:normal;font-weight:900;border-radius:5px;padding:0 5px;color:#000}
 
     /* split-h with several columns side by side */
     .counter-area.split-mode.split-multi{flex-direction:row;gap:10px}
@@ -538,6 +561,10 @@
             <span style="font-size:.88rem;color:#ccc">🎯 บอร์ดเรียกคิว — คิวล่าสุดตัวใหญ่ + รายการช่อง</span>
           </label>
           <label style="display:flex;align-items:center;gap:9px;cursor:pointer;padding:9px 12px;background:#0f1923;border-radius:9px;border:1px solid #1e3a5f">
+            <input type="radio" name="layoutMode" value="board-type" style="accent-color:#42a5f5;width:15px;height:15px" onchange="onLayoutModeChange('board-type')"/>
+            <span style="font-size:.88rem;color:#ccc">🗂 บอร์ดเรียกคิว แยกตามประเภท — 1 บรรทัดต่อประเภทคิว · ชื่อช่องตามที่เรียก</span>
+          </label>
+          <label style="display:flex;align-items:center;gap:9px;cursor:pointer;padding:9px 12px;background:#0f1923;border-radius:9px;border:1px solid #1e3a5f">
             <input type="radio" name="layoutMode" value="vertical" style="accent-color:#42a5f5;width:15px;height:15px" onchange="onLayoutModeChange('vertical')"/>
             <span style="font-size:.88rem;color:#ccc">📱 จอแนวตั้ง — คิวที่เรียกหลายคิวต่อช่อง + ไม่มาต่อช่อง + คิวที่รอเรียก</span>
           </label>
@@ -554,6 +581,47 @@
       <!-- ═══ บอร์ดเรียกคิว (board) options ═══ -->
       <div id="boardOpts" class="sec-box" style="display:none;border-color:#3a2a5f;background:#0c0a1a">
         <div class="sec-box-title" style="color:#b39ddb">🎯 ตั้งค่าบอร์ดเรียกคิว</div>
+        <div id="btRowsBox" class="sec-box" style="display:none;background:#0a1a14;border-color:#1f5f46">
+          <div class="sec-box-title" style="color:#6ee7b7">🗂 จับคู่บรรทัดกับประเภทคิว (Prefix)</div>
+          <div id="btRowsList"></div>
+          <div style="display:flex;gap:8px;margin-top:8px">
+            <button class="btn-default" style="flex:1;margin:0" onclick="btAutoRows()">↺ ล้างการจับคู่ทั้งหมด</button>
+          </div>
+          <div class="sec-box" style="background:#071510;border-color:#1f5f46;margin-top:10px">
+            <div class="sec-box-title" style="color:#6ee7b7">🎨 สีคอลัมน์ช่อง</div>
+            <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px">
+              <div><div style="color:#6ee7b7;font-size:.8rem;font-weight:800;margin-bottom:6px">🔔 มีคิว (ช่องที่เรียก)</div>
+          <div class="sf-row"><label class="sf-label">พื้นหลัง</label>
+            <div class="clr-pair" id="pairBtOnBg"><input type="color" id="cfgBtOnBg" oninput="setBoardClr('btOnBg',this.value)"/>
+              <button onclick="setBoardClr('btOnBg','')">ใช้สีเดิม</button></div></div>
+          <div class="sf-row"><label class="sf-label">ตัวอักษร</label>
+            <div class="clr-pair" id="pairBtOnClr"><input type="color" id="cfgBtOnClr" oninput="setBoardClr('btOnClr',this.value)"/>
+              <button onclick="setBoardClr('btOnClr','')">ใช้สีเดิม</button></div></div>
+              </div>
+              <div><div style="color:#9ca3af;font-size:.8rem;font-weight:800;margin-bottom:6px">⏸ ยังไม่มีคิว (ช่องตั้งต้น)</div>
+          <div class="sf-row"><label class="sf-label">พื้นหลัง</label>
+            <div class="clr-pair" id="pairBtIdleBg"><input type="color" id="cfgBtIdleBg" oninput="setBoardClr('btIdleBg',this.value)"/>
+              <button onclick="setBoardClr('btIdleBg','')">ใช้สีเดิม</button></div></div>
+          <div class="sf-row"><label class="sf-label">ตัวอักษร</label>
+            <div class="clr-pair" id="pairBtIdleClr"><input type="color" id="cfgBtIdleClr" oninput="setBoardClr('btIdleClr',this.value)"/>
+              <button onclick="setBoardClr('btIdleClr','')">ใช้สีเดิม</button></div></div>
+              </div>
+            </div>
+          <div class="sf-row"><label class="sf-label">พื้นหลังช่องหมายเลขคิว ตอนยังไม่มีคิว</label>
+            <div class="clr-pair" id="pairBtIdleQBg"><input type="color" id="cfgBtIdleQBg" oninput="setBoardClr('btIdleQBg',this.value)"/>
+              <button onclick="setBoardClr('btIdleQBg','')">ใช้สีเดิม</button></div></div>
+            <div class="sf-row" style="display:flex;gap:14px;flex-wrap:wrap;margin-top:4px">
+              <label style="display:flex;gap:6px;align-items:center;color:#e5e7eb;font-size:.82rem"><input type="checkbox" id="cfgBtBadge" onchange="btSetOpt('btBadge',this.checked)"/> แสดงช่องเป็นป้ายวงกลม</label>
+              <label style="display:flex;gap:6px;align-items:center;color:#e5e7eb;font-size:.82rem"><input type="checkbox" id="cfgBtNumOnly" onchange="btSetOpt('btNumOnly',this.checked)"/> แสดงเฉพาะตัวเลขช่อง (ช่อง 1 → 1)</label>
+            </div>
+            <div class="sf-hint" style="margin-top:0">สีแยกรายบรรทัด ตั้งได้ที่แต่ละบรรทัดด้านบน (🎨 แถว / ป้ายช่อง / ตัวอักษร) — ถ้าตั้งไว้จะใช้แทนสีรวมในกล่องนี้ ·
+              ใช้สีเดิม = ตามสี "③ ช่องบริการ / ④ หมายเลขคิว" ด้านล่าง (ช่องที่ยังไม่มีคิวจะแสดงจางลง จนกว่าจะตั้งสีเอง)</div>
+          </div>
+          <div class="sf-hint">จำนวนบรรทัด = จำนวนช่องบริการที่จอนี้แสดง (ติ๊ก / เรียง ▲▼ ที่รายการช่องบริการด้านล่าง) ·
+            ติ๊ก Prefix ให้แต่ละบรรทัด (หลาย Prefix ต่อบรรทัดได้) ·
+            ช่องตั้งต้น = ชื่อช่องที่แสดงตอนบรรทัดยังไม่มีคิว — มาจากช่องที่เลือกแสดงบนจอนี้ (รายการช่องบริการด้านล่าง ตามลำดับ ▲▼) ·
+            เรียกแล้ว = ชื่อช่องเปลี่ยนตามช่องที่เรียกคิวนั้นจริง · ชื่อบรรทัดเว้นว่างได้ (ถ้าใส่ จะแสดงตัวเล็กเหนือเลขคิว)</div>
+        </div>
         <div class="sf-row">
           <label class="sf-label">หัวข้อส่วนคิวล่าสุด</label>
           <input class="sf-input" type="text" id="cfgBoardHdr" value="คิวที่กำลังเรียก" oninput="onBoardOptChange()"/>
@@ -1368,6 +1436,8 @@ const DEF = { ...VT_DEF, columns:2, maxPerCounter:1, selectedCounters:[], hidden
   boardHdrH:48, boardHdrFs:1.3, boardHdrClr:'', boardHero:true, boardHeroClr:'', boardBigBg:'', boardCtrBg:'', boardQBg:'',
   boardLblCtr:'', boardLblQ:'หมายเลขคิว', boardCtrHdrBg:'', boardCtrHdrClr:'', boardQHdrBg:'', boardQHdrClr:'', boardCtrClr:'', boardQClr:'',
   boardParkHdrBg:'', boardParkHdrClr:'', boardParkBg:'', boardParkItemBg:'', boardParkItemBd:'', boardParkNumClr:'',
+  // board-type layout: one row per group of prefixes — [{ label, prefixes:['1','2'] }] ([] = one row per prefix)
+  btBadge:false, btNumOnly:false, btRows:[], btOnBg:'', btOnClr:'', btIdleBg:'', btIdleClr:'', btIdleQBg:'',
   anim:'scale', showName:false, maskName:true, nameFs:1.6, nsAutoScroll:false, nsSpeed:20 };
 let cfg = { ...DEF, ...(JSON.parse(localStorage.getItem(LS_KEY) || '{}')) };
 function getModeSettings(ds) {
@@ -1510,7 +1580,7 @@ socket.on('queue_noshow',           ({ noShows: ns })  => { noShows = ns; render
 socket.on('noshow_recalled',        ({ noShows: ns })  => { noShows = ns; renderNoShow(); });
 socket.on('noshow_display_cleared', ({ noShows: ns })  => { noShows = ns; renderNoShow(); });
 socket.on('counters_updated',   c  => { allCounters = c; buildCounterGrid(); rebuildCfgList(); });
-socket.on('types_updated',      t  => { queueTypes  = t; rebuildTypeList(); });
+socket.on('types_updated',      t  => { queueTypes  = t; rebuildTypeList(); btRenderRows(); if (getDisplayCfg().layoutMode === 'board-type') buildCounterGrid(); });
 socket.on('display_config_updated', dc => {
   tickerMsgs = dc.tickerMessages||[];
   updateTicker();
@@ -1714,7 +1784,7 @@ function buildCounterGrid() {
       });
     });
     placeSplitResizers();
-  } else if (mode === 'board') {
+  } else if (mode === 'board' || mode === 'board-type') {
     buildBoard(displayCfg, visible, area);
   } else if (mode === 'vertical') {
     buildVertical(displayCfg, visible, area);
@@ -1769,14 +1839,14 @@ function buildBoard(d, visible, area) {
       </div>
     </div>
     <div class="board-resizer" id="boardResizer" title="ลากเพื่อปรับความกว้าง"></div>
-    <div class="board-right${hero ? ' grouped' : ''}">${groups.map(({ g, k }) => `
+    ${d.layoutMode === 'board-type' ? buildBtRight(d, hero, fit, rowStyle) : `<div class="board-right${hero ? ' grouped' : ''}">${groups.map(({ g, k }) => `
       <div class="board-col">
         <div class="board-col-hdr" style="grid-template-columns:${BOARD_ROW_COLS}">
           <div class="bh-ctr">${escHtml(colHeader(d, k, d.boardLblCtr || d.splitLblCtr || 'ช่องบริการ'))}</div><div class="bh-q">${escHtml(d.boardLblQ || 'หมายเลขคิว')}</div>
         </div>
         <div class="board-rows" style="${fit ? '' : 'overflow-y:auto'}">${g.map(c => `<div class="board-row" id="brow-${c.id}" style="${rowStyle}grid-template-columns:${BOARD_ROW_COLS}"></div>`).join('')}</div>
       </div>`).join('')}
-    </div>`;
+    </div>`}`;
   renderBoard(false, null);
 }
 // The most recent call among this screen's counters (what the big block shows)
@@ -1784,8 +1854,10 @@ const BOARD_CLR_VARS = { boardHeroClr: '--board-hero-clr', boardHdrClr: '--board
   boardCtrHdrBg: '--board-ctr-hdr-bg', boardCtrHdrClr: '--board-ctr-hdr-clr', boardQHdrBg: '--board-q-hdr-bg', boardQHdrClr: '--board-q-hdr-clr',
   boardCtrClr: '--board-ctr-clr', boardQClr: '--board-q-clr',
   boardParkHdrBg: '--board-park-hdr-bg', boardParkHdrClr: '--board-park-hdr-clr', boardParkBg: '--board-park-bg',
-  boardParkItemBg: '--board-park-item-bg', boardParkItemBd: '--board-park-item-bd', boardParkNumClr: '--board-park-num-clr' };
+  boardParkItemBg: '--board-park-item-bg', boardParkItemBd: '--board-park-item-bd', boardParkNumClr: '--board-park-num-clr',
+  btOnBg: '--bt-on-bg', btOnClr: '--bt-on-clr', btIdleBg: '--bt-idle-bg', btIdleClr: '--bt-idle-clr', btIdleQBg: '--bt-idle-q-bg' };
 function applyBoardVars(d, area) {
+  if (d.btIdleBg || d.btIdleClr) area.style.setProperty('--bt-idle-op', '1'); else area.style.removeProperty('--bt-idle-op');
   area.style.setProperty('--board-hdr-h', (Number(d.boardHdrH) || 48) + 'px');
   area.style.setProperty('--board-hdr-fs', (Number(d.boardHdrFs) || 1.3) + 'rem');
   for (const [k, v] of Object.entries(BOARD_CLR_VARS)) {
@@ -1802,14 +1874,17 @@ function syncBoardClrUI(d) {
   const theme = { boardHeroClr: '--accent', boardHdrClr: '--htxt', boardBigBg: '--cell', boardCtrBg: '--cell', boardQBg: '--cell',
     boardCtrHdrBg: '--hb', boardCtrHdrClr: '--htxt', boardQHdrBg: '--hb', boardQHdrClr: '--htxt', boardCtrClr: '--accent', boardQClr: '--text',
     // the kept-queue box has fixed orange defaults, not theme colours
-    boardParkHdrBg: '#b45309', boardParkHdrClr: '#ffffff', boardParkBg: '--cell', boardParkItemBg: '#3d2a12', boardParkItemBd: '#f59e0b', boardParkNumClr: '#d97706' };
+    boardParkHdrBg: '#b45309', boardParkHdrClr: '#ffffff', boardParkBg: '--cell', boardParkItemBg: '#3d2a12', boardParkItemBd: '#f59e0b', boardParkNumClr: '#d97706',
+    btOnBg: '--cell', btOnClr: '--accent', btIdleBg: '--cell', btIdleClr: '--accent', btIdleQBg: '--cell' };
   const ids = { boardHeroClr: 'BoardHeroClr', boardHdrClr: 'BoardHdrClr', boardBigBg: 'BoardBigBg', boardCtrBg: 'BoardCtrBg', boardQBg: 'BoardQBg',
     boardCtrHdrBg: 'BoardCtrHdrBg', boardCtrHdrClr: 'BoardCtrHdrClr', boardQHdrBg: 'BoardQHdrBg', boardQHdrClr: 'BoardQHdrClr',
     boardCtrClr: 'BoardCtrClr', boardQClr: 'BoardQClr',
     boardParkHdrBg: 'BoardParkHdrBg', boardParkHdrClr: 'BoardParkHdrClr', boardParkBg: 'BoardParkBg',
-    boardParkItemBg: 'BoardParkItemBg', boardParkItemBd: 'BoardParkItemBd', boardParkNumClr: 'BoardParkNumClr' };
+    boardParkItemBg: 'BoardParkItemBg', boardParkItemBd: 'BoardParkItemBd', boardParkNumClr: 'BoardParkNumClr',
+    btOnBg: 'BtOnBg', btOnClr: 'BtOnClr', btIdleBg: 'BtIdleBg', btIdleClr: 'BtIdleClr', btIdleQBg: 'BtIdleQBg' };
   // what a part shows while it follows the theme (the header text follows the older shared colour first)
-  const follows = { boardCtrHdrClr: d.boardHdrClr, boardQHdrClr: d.boardHdrClr, boardCtrClr: d.custom && d.custom.ccNameClr };
+  const follows = { boardCtrHdrClr: d.boardHdrClr, boardQHdrClr: d.boardHdrClr, boardCtrClr: d.custom && d.custom.ccNameClr,
+    btOnBg: d.boardCtrBg, btIdleBg: d.boardCtrBg, btOnClr: d.boardCtrClr || (d.custom && d.custom.ccNameClr), btIdleClr: d.boardCtrClr || (d.custom && d.custom.ccNameClr), btIdleQBg: d.boardQBg };
   for (const [k, id] of Object.entries(ids)) {
     const inp = document.getElementById('cfg' + id), pair = document.getElementById('pair' + id);
     if (!inp) continue;
@@ -1869,7 +1944,8 @@ function renderBoard(animate, flashFor) {
   } else {
     big.innerHTML = `<div class="board-idle">รอเรียกคิว</div>`;
   }
-  visible.forEach(c => {
+  if (d.layoutMode === 'board-type') renderBtRows(d, visible, animate, flashFor, numClr);
+  else visible.forEach(c => {
     const row = document.getElementById('brow-' + c.id);
     if (!row) return;
     const t = (recentByCtr[String(c.id)] || []).filter(modeMatches)[0];
@@ -1883,6 +1959,124 @@ function renderBoard(animate, flashFor) {
   });
   renderBoardNext();
 }
+// ── บอร์ดเรียกคิว แยกตามประเภท (board-type) ─────────────────────────────
+// right side = one row per group of prefixes: queue number on the left, the counter that called it on the right
+const BT_ROW_COLS = '1.6fr 1fr';
+// "1 -" / "1-" / "1" are the same prefix
+const btKey = p => String(p || '').trim().replace(/[\s\-–]+$/, '').trim();
+const btPrefixes = () => [...new Set(queueTypes.map(t => btKey(t.prefix)).filter(Boolean))]
+  .sort((a, b) => a.localeCompare(b, 'th', { numeric: true }));
+function btRowsOf(d) {
+  const saved = Array.isArray(d.btRows) ? d.btRows : [];
+  return getVisibleCounters().map((c, i) => {
+    const r = saved[i] && Array.isArray(saved[i].prefixes) ? saved[i] : {};
+    return { label: r.label || '', prefixes: r.prefixes || [], ctrId: r.ctrId === 0 ? 0 : (r.ctrId || null),
+      rowBg: r.rowBg || '', ctrBg: r.ctrBg || '', ctrClr: r.ctrClr || '' };
+  });
+}
+function buildBtRight(d, hero, fit, rowStyle) {
+  return `<div class="board-right${hero ? ' grouped' : ''}"><div class="board-col">
+    <div class="board-col-hdr" style="grid-template-columns:${BT_ROW_COLS}">
+      <div class="bh-q">${escHtml(d.boardLblQ || 'หมายเลขคิว')}</div><div class="bh-ctr">${escHtml(d.boardLblCtr || d.splitLblCtr || 'ช่องบริการ')}</div>
+    </div>
+    <div class="board-rows" style="${fit ? '' : 'overflow-y:auto'}">${btRowsOf(d).map((r, i) =>
+      `<div class="board-row" id="btrow-${i}" style="${rowStyle}grid-template-columns:${BT_ROW_COLS}"></div>`).join('')}</div>
+  </div></div>`;
+}
+// latest call (any counter on this screen) whose prefix belongs to the row. A queue called again at another
+// counter keeps only its newest call, so the row follows the counter that called it last; a queue marked ไม่มา
+// on its newest call drops out instead of falling back to an older call
+function btLatest(prefixes, visible) {
+  const want = new Set(prefixes.map(btKey)), newest = new Map();
+  Object.values(recentByCtr).forEach(list => (list || []).forEach(t => {
+    const k = t && t.display;
+    if (k && (!newest.has(k) || (t._ts || 0) > (newest.get(k)._ts || 0))) newest.set(k, t);
+  }));
+  const onScreen = new Set(visible.map(c => c.id));
+  let best = null;
+  newest.forEach(t => {
+    if (!modeMatches(t) || t.noShow || !onScreen.has(Number(t.counterId)) || !want.has(btKey(t.prefix))) return;
+    if (!best || (t._ts || 0) > (best._ts || 0)) best = t;
+  });
+  return best;
+}
+function btRowCtr(r, i, visible) {
+  if (r.ctrId === 0) return null;
+  return (r.ctrId && visible.find(c => c.id === Number(r.ctrId))) || visible[i] || null;
+}
+function renderBtRows(d, visible, animate, flashFor, numClr) {
+  const rows = btRowsOf(d), latest = rows.map(r => btLatest(r.prefixes, visible));
+  rows.forEach((r, i) => {
+    const row = document.getElementById('btrow-' + i);
+    const dc = btRowCtr(r, i, visible);
+    const idleCtr = dc ? dc.name : '';
+    if (!row) return;
+    const t = latest[i];
+    const rowNew = animate && t && flashFor && t.display === flashFor.display;
+    const lbl = r.label ? `<div class="bt-lbl">${escHtml(r.label)}</div>` : '';
+    const on = !!(t && t.counterName), name = on ? t.counterName : idleCtr;
+    const txtClr = r.ctrClr || `var(${on ? '--bt-on-clr' : '--bt-idle-clr'},var(--board-ctr-clr,${(d.custom && d.custom.ccNameClr) || 'var(--accent)'}))`;
+    const rowBgS = r.rowBg ? `background:${r.rowBg};` : '';
+    // badge: the cell takes the row colour, the pill takes the counter colour; plain: the cell takes the counter colour
+    const ctrCellS = d.btBadge ? rowBgS : (r.ctrBg ? `background:${r.ctrBg};` : rowBgS);
+    const idleOp = (r.rowBg || r.ctrBg || r.ctrClr) ? 'opacity:1;' : '';
+    const ctrInner = !name ? '—' : d.btBadge
+      ? `<span class="bt-badge" style="background:${r.ctrBg || `var(${on ? '--bt-on-bg' : '--bt-idle-bg'},var(--board-ctr-bg,var(--accent)))`};color:${r.ctrClr || (r.ctrBg ? '#fff' : txtClr)};${idleOp}">${escHtml(btCtrText(d, name))}</span>`
+      : escHtml(btCtrText(d, name));
+    row.innerHTML = `
+      <div class="board-row-q${t ? '' : ' bt-idle-q'}" style="${rowBgS}">${t
+        ? `<div class="${rowNew ? animClass(d) : ''}">${lbl}<div class="board-num" data-flash="${rowNew ? 1 : ''}" style="font-size:${fitFs(t.display, d.boardRowFs || 4.5)};color:var(--board-q-clr,${numClr(t)})">${qno(t.display)}</div></div>`
+        : `<div>${lbl}<div style="color:var(--dim);opacity:.4;font-size:${(d.boardRowFs || 4.5) * 0.5}vw;text-align:center">—</div></div>`}</div>
+      <div class="board-row-ctr${on ? ' bt-on' : ' bt-empty'}${d.btBadge ? ' bt-badge-cell' : ''}" style="font-size:${d.boardCtrFs || 1.8}vw;color:${txtClr};${ctrCellS}${d.btBadge ? '' : idleOp}">${ctrInner}</div>`;
+    if (rowNew) flashCall(row.querySelector('[data-flash="1"]'), row.querySelector('.board-row-q'));
+  });
+}
+// settings: rows ↔ prefixes
+function btSave(rows) { getCurrentCfg().btRows = rows; saveCfg(); btRenderRows(); buildCounterGrid(); }
+function btEditable() { return btRowsOf(getDisplayCfg()).map(r => ({ ...r, prefixes: [...r.prefixes] })); }
+function btSetRowClr(i, key, v) { const rows = btEditable(); if (rows[i]) { rows[i][key] = v; btSave(rows); } }
+function btClearRowClr(i) { const rows = btEditable(); if (rows[i]) { rows[i].rowBg = rows[i].ctrBg = rows[i].ctrClr = ''; btSave(rows); } }
+function btSetOpt(key, v) { getCurrentCfg()[key] = v; saveCfg(); buildCounterGrid(); }
+const btCtrText = (d, name) => d.btNumOnly ? (String(name).match(/\d+/g) || [name]).join('-') : name;
+function btSetCtr(i, v) { const rows = btEditable(); if (rows[i]) { rows[i].ctrId = Number(v); btSave(rows); } }
+function btRenderRows() {
+  const box = document.getElementById('btRowsList');
+  if (!box) return;
+  const rows = btRowsOf(getDisplayCfg()), pfx = btPrefixes();
+  const typesOf = p => queueTypes.filter(t => btKey(t.prefix) === p);
+  const usedIn = p => rows.findIndex(r => r.prefixes.map(btKey).includes(p));
+  box.innerHTML = rows.map((r, i) => `
+    <div class="bt-row">
+      <div class="bt-row-top"><b>บรรทัด ${i + 1}</b>
+        <input class="sf-input" style="margin:0" type="text" maxlength="40" placeholder="ชื่อบรรทัด (ไม่ใส่ก็ได้)" value="${escHtml(r.label || '')}" onchange="btSetLabel(${i},this.value)"/>
+        <button class="btn-ord" title="เลื่อนขึ้น" onclick="btMove(${i},-1)" ${i === 0 ? 'disabled style="opacity:.3"' : ''}>▲</button>
+        <button class="btn-ord" title="เลื่อนลง" onclick="btMove(${i},1)" ${i === rows.length - 1 ? 'disabled style="opacity:.3"' : ''}>▼</button>
+</div>
+      <div class="bt-pfx">${pfx.length ? pfx.map(p => { const on = r.prefixes.map(btKey).includes(p), u = usedIn(p), ts = typesOf(p);
+        return `<label class="${on ? 'on' : u !== -1 ? 'taken' : ''}" title="${escHtml(ts.map(t => t.name).join(', '))}${!on && u !== -1 ? ' · ใช้อยู่ในบรรทัด ' + (u + 1) : ''}">
+          <input type="checkbox" ${on ? 'checked' : ''} onchange="btTogglePfx(${i},'${escHtml(p).replace(/'/g, "\\'")}',this.checked)"/>
+          <i style="background:${(ts[0] && ts[0].color) || '#888'}">${escHtml(p)}</i>${escHtml((ts[0] && ts[0].name) || '')}${ts.length > 1 ? ' +' + (ts.length - 1) : ''}</label>`; }).join('')
+        : '<span style="color:#3a5a78;font-size:.8rem">ยังไม่มีประเภทคิว</span>'}</div>
+      <div class="bt-row-ctr">🪟 ช่องตั้งต้น
+        <select onchange="btSetCtr(${i},this.value)">${(() => { const vis = getVisibleCounters(), cur = btRowCtr(r, i, vis);
+          return vis.map(c => `<option value="${c.id}" ${cur && cur.id === c.id ? 'selected' : ''}>${escHtml(c.name)}</option>`).join('') +
+            `<option value="0" ${cur ? '' : 'selected'}>— ไม่แสดง —</option>`; })()}</select></div>
+      <div class="bt-row-clr">🎨
+        ${[['rowBg', 'แถว', '#ffffff'], ['ctrBg', 'ป้ายช่อง', '#3b82f6'], ['ctrClr', 'ตัวอักษรช่อง', '#ffffff']].map(([k, n, def]) =>
+          `<label>${n}<input type="color" class="${r[k] ? '' : 'unset'}" value="${r[k] || def}" onchange="btSetRowClr(${i},'${k}',this.value)"/></label>`).join('')}
+        <button onclick="btClearRowClr(${i})">ใช้สีรวม</button></div>
+    </div>`).join('') || '<div style="color:#3a5a78;font-size:.82rem">ยังไม่มีช่องบริการบนจอนี้ — เลือกช่องที่รายการช่องบริการด้านล่าง</div>';
+}
+function btSetLabel(i, v) { const rows = btEditable(); if (rows[i]) { rows[i].label = v.trim(); btSave(rows); } }
+function btTogglePfx(i, p, on) {
+  const rows = btEditable();
+  if (!rows[i]) return;
+  rows[i].prefixes = on ? [...new Set([...rows[i].prefixes.map(btKey), p])] : rows[i].prefixes.map(btKey).filter(x => x !== p);
+  btSave(rows);
+}
+function btMove(i, dir) { const rows = btEditable(), j = i + dir; if (j < 0 || j >= rows.length) return; [rows[i], rows[j]] = [rows[j], rows[i]]; btSave(rows); }
+function btAutoRows() { if (confirm('ล้าง Prefix ชื่อบรรทัด และช่องตั้งต้นของทุกบรรทัด?')) btSave([]); }
+
 // drag the handle above the box to change its height (saved as vh, so it scales with the screen)
 function bindBoardParkDrag() {
   const h = document.getElementById('boardParkRsz'), box = document.getElementById('boardPark');
@@ -2483,7 +2677,10 @@ function onLayoutModeChange(mode) {
   const currentCfg = getCurrentCfg();
   currentCfg.layoutMode = mode;
   document.getElementById('splitOptsH').style.display = mode === 'split-h' ? '' : 'none';
-  document.getElementById('boardOpts').style.display  = mode === 'board' ? '' : 'none';
+  document.getElementById('boardOpts').style.display  = mode === 'board' || mode === 'board-type' ? '' : 'none';
+  document.getElementById('btRowsBox').style.display  = mode === 'board-type' ? '' : 'none';
+  if (mode === 'board-type') btRenderRows();
+  { const b = document.getElementById('cfgBtBadge'), n = document.getElementById('cfgBtNumOnly'), dc = getDisplayCfg(); if (b) b.checked = !!dc.btBadge; if (n) n.checked = !!dc.btNumOnly; }
   document.getElementById('vtOpts').style.display     = mode === 'vertical' ? '' : 'none';
   document.getElementById('colsOpts').style.display   = (mode === 'split-h' || mode === 'board' || mode === 'vertical') ? '' : 'none';
   saveCfg();
@@ -2520,7 +2717,7 @@ function onSplitOptChange() {
 
 function renderCounters(animate, latestCall) {
   const mode = getDisplayCfg().layoutMode || 'grid';
-  if (mode === 'board') {
+  if (mode === 'board' || mode === 'board-type') {
     renderBoard(animate, animate ? latestCall : null);
   } else if (mode === 'vertical') {
     renderVertical(animate, animate ? latestCall : null);
@@ -2642,7 +2839,9 @@ function loadCfgUI() {
   const modeEl = document.querySelector(`input[name="layoutMode"][value="${mode}"]`);
   if (modeEl) modeEl.checked = true;
   document.getElementById('splitOptsH').style.display = mode === 'split-h' ? '' : 'none';
-  document.getElementById('boardOpts').style.display  = mode === 'board' ? '' : 'none';
+  document.getElementById('boardOpts').style.display  = mode === 'board' || mode === 'board-type' ? '' : 'none';
+  document.getElementById('btRowsBox').style.display  = mode === 'board-type' ? '' : 'none';
+  if (mode === 'board-type') btRenderRows();
   document.getElementById('vtOpts').style.display     = mode === 'vertical' ? '' : 'none';
   document.getElementById('colsOpts').style.display   = (mode === 'split-h' || mode === 'board' || mode === 'vertical') ? '' : 'none';
   loadNewCfgUI(currentCfg);
@@ -2749,7 +2948,7 @@ function moveCtr(id, dir) {
   if (i < 0 || j < 0 || j >= order.length) return;
   [order[i], order[j]] = [order[j], order[i]];
   c.ctrOrder = order;
-  saveCfg(); rebuildCfgList(); buildCounterGrid(); renderNoShow();
+  saveCfg(); rebuildCfgList(); buildCounterGrid(); renderNoShow(); btRenderRows();
 }
 function setCtrCol(id, k) {
   const c = getCurrentCfg();
@@ -2932,7 +3131,7 @@ function onCounterCheck() {
   const checked = [...document.querySelectorAll('#cfgCounterList input:checked')].map(e => Number(e.value));
   currentCfg.selectedCounters = checked.length === allCounters.length ? [] : checked;
   saveCfg();
-  buildCounterGrid();
+  buildCounterGrid(); btRenderRows();
 }
 function rebuildTypeList() {
   const currentCfg = getCurrentCfg();
