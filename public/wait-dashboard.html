@@ -87,6 +87,13 @@
     .flow.rx .ar .line{background:linear-gradient(90deg,var(--line),#1d7a52,var(--line))}
     .flow.rx .ar b{color:var(--mint-ink)}
     .flow.rx .st b{font-size:.98rem}
+    .flow.route .ar .line{background:linear-gradient(90deg,var(--line),#d97706,var(--line))}
+    .flow.route .ar b{color:#b45309}
+    .flow.route2 .ar .line{background:linear-gradient(90deg,var(--line),#0891b2,var(--line))}
+    .flow.route2 .ar b{color:#0e7490}
+    .flow.route .st,.flow.route2 .st{min-width:120px}
+    .flow.route .ar,.flow.route2 .ar{min-width:110px}
+    .flow.route .st b,.flow.route2 .st b{font-size:.98rem}
     .rx-note{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
     .rx-note span{background:var(--mint);color:var(--mint-ink);border-radius:999px;padding:4px 12px;font-size:.88rem}
     .rx-note span b{color:var(--ink);font-variant-numeric:tabular-nums}
@@ -202,6 +209,18 @@
   <section class="tile">
     <div class="tile-h">ขั้นตอน · ค่าเฉลี่ยรอตรวจยา / รอจ่ายยา (เวลาจาก HOSxP)<button class="xbtn" onclick="exSummary()" title="ตัวเลขสรุปด้านบน + ขั้นตอนนี้ เป็น Excel">⬇ Excel</button></div>
     <div class="flow" id="flow"></div>
+  </section>
+
+  <!-- the two routes a queue takes: through the cashier or straight to the pharmacy counter -->
+  <section class="tile">
+    <div class="tile-h">เส้นทางที่ 1 · ผ่านการเงิน — ออกบัตรคิว → บันทึกใบสั่งยา → เช็คยา → คิดเงิน → จ่ายยา<button class="xbtn" onclick="exRoutes()" title="ทั้ง 2 เส้นทาง เป็น Excel">⬇ Excel</button></div>
+    <div class="flow route" id="routePay"></div>
+    <div class="rx-note" id="routePayNote"></div>
+  </section>
+  <section class="tile">
+    <div class="tile-h">เส้นทางที่ 2 · ไม่ผ่านการเงิน — ออกบัตรคิว → บันทึกใบสั่งยา → เช็คยา → จ่ายยา<button class="xbtn" onclick="exRoutes()" title="ทั้ง 2 เส้นทาง เป็น Excel">⬇ Excel</button></div>
+    <div class="flow route2" id="routeFree"></div>
+    <div class="rx-note" id="routeFreeNote"></div>
   </section>
 
   <!-- HOSxP pharmacy steps (rx_dispenser_detail · rx_dispenser_type 1–4) -->
@@ -449,6 +468,7 @@ function render() {
     `<div class="st">🔍<b>ตรวจยา</b><small>${chk.length.toLocaleString()} คิว · HOSxP</small></div>` +
     `<div class="ar"><b>${fmtMin(aD)}${aD != null && aD < 60 ? ' <small>นาที</small>' : ''}</b><div class="line"></div><small>รอจ่ายยา</small></div>` +
     `<div class="st">💊<b>จ่ายยา</b><small>${rows.filter(r => r.rxDispenseTs).length.toLocaleString()} คิว · HOSxP</small></div>`;
+  renderRoutes(rows);
   renderRxSteps(rows);
   renderCharts(rows);
   renderByType(rows);
@@ -496,6 +516,60 @@ function barChart(el, pts, fmt) {
   });
 }
 function niceStep(max) { const raw = max / 4, p = 10 ** Math.floor(Math.log10(raw)), n = raw / p; return (n <= 1 ? 1 : n <= 2 ? 2 : n <= 5 ? 5 : 10) * p; }
+
+// two routes: ผ่านการเงิน = the visit has a receipt / debt slip (คิดเงิน, HOSxP) or the cashier called it;
+// the rest go straight from เช็คยา to จ่ายยา. A step not stamped (or out of order) is left out of that average.
+const mBetween = (a, b) => a && b && b >= a ? Math.round((b - a) / 600) / 100 : null;
+const payTsOf = r => r.payTs || r.otherCallTs || null;
+const viaCashier = r => !!payTsOf(r);
+const ROUTES = {
+  pay: { el: 'routePay', title: 'เส้นทางที่ 1 · ผ่านการเงิน', test: viaCashier, steps: [
+    ['🎫', 'ออกบัตรคิว', r => r.issuedTs, 'ระบบคิว'], ['📝', 'บันทึกใบสั่งยา', r => r.rxRecordTs, 'HOSxP'],
+    ['🔍', 'เช็คยา', r => r.rxCheckTs, 'HOSxP'], ['💰', 'คิดเงิน', payTsOf, 'ใบเสร็จ HOSxP'], ['💊', 'จ่ายยา', r => r.rxDispenseTs, 'HOSxP']],
+    gaps: ['รอบันทึกใบสั่งยา', 'รอเช็คยา', 'รอคิดเงิน', 'รอจ่ายยา'] },
+  free: { el: 'routeFree', title: 'เส้นทางที่ 2 · ไม่ผ่านการเงิน', test: r => !viaCashier(r), steps: [
+    ['🎫', 'ออกบัตรคิว', r => r.issuedTs, 'ระบบคิว'], ['📝', 'บันทึกใบสั่งยา', r => r.rxRecordTs, 'HOSxP'],
+    ['🔍', 'เช็คยา', r => r.rxCheckTs, 'HOSxP'], ['💊', 'จ่ายยา', r => r.rxDispenseTs, 'HOSxP']],
+    gaps: ['รอบันทึกใบสั่งยา', 'รอเช็คยา', 'รอจ่ายยา'] } };
+function routeStats(rows, rt) {
+  const list = rows.filter(rt.test), s = rt.steps;
+  return { list,
+    counts: s.map(st => list.filter(r => st[2](r)).length),
+    gaps: rt.gaps.map((g, i) => avg(list.map(r => mBetween(s[i][2](r), s[i + 1][2](r))))),
+    total: avg(list.map(r => mBetween(s[0][2](r), s[s.length - 1][2](r)))),
+    totalN: list.filter(r => mBetween(s[0][2](r), s[s.length - 1][2](r)) != null).length,
+    within: (() => { const v = list.map(r => mBetween(s[0][2](r), s[s.length - 1][2](r))).filter(x => x != null);
+      return v.length ? Math.round(v.filter(x => x <= 30).length / v.length * 100) : null; })() };
+}
+function renderRoutes(rows) {
+  const unit = a => a != null && a < 60 ? ' <small>นาที</small>' : '';
+  Object.entries(ROUTES).forEach(([k, rt]) => {
+    const z = routeStats(rows, rt);
+    $(rt.el).innerHTML = rt.steps.map((st, i) =>
+      `<div class="st">${st[0]}<b>${st[1]}</b><small>${z.counts[i].toLocaleString()} คิว · ${st[3]}</small></div>` +
+      (i < rt.gaps.length ? `<div class="ar"><b>${fmtMin(z.gaps[i])}${unit(z.gaps[i])}</b><div class="line"></div><small>${rt.gaps[i]}</small></div>` : '')).join('');
+    const pill = (lbl, v) => `<span>${lbl} <b>${v}</b></span>`;
+    $(rt.el + 'Note').innerHTML = pill('จำนวนคิวเส้นทางนี้', z.list.length.toLocaleString() + ' คิว') +
+      pill('ออกบัตรคิว → จ่ายยา เฉลี่ย', fmtMin(z.total) + (z.total != null && z.total < 60 ? ' นาที' : '')) +
+      pill('จ่ายยาภายใน 30 นาที', z.within == null ? '–' : z.within + '%') +
+      `<span style="background:#f1eee7;color:var(--muted)">${k === 'pay' ? 'ผ่านการเงิน = มีใบเสร็จ / ใบค้างชำระใน HOSxP (หรือการเงินเรียกคิว)' : 'ไม่มีใบเสร็จ / ใบค้างชำระ และการเงินไม่ได้เรียกคิว'} · ขั้นที่ไม่มีเวลา ไม่นับในค่าเฉลี่ยช่วงนั้น</span>`;
+  });
+}
+function exRoutes() {
+  const rows = rowsNow(), out = [];
+  Object.values(ROUTES).forEach(rt => {
+    const z = routeStats(rows, rt);
+    out.push([rt.title, '', '', rt.steps.map(s => s[1]).join(' → ')]);
+    out.push(['จำนวนคิว', z.list.length, 'คิว', '']);
+    rt.steps.forEach((s, i) => out.push([s[1], z.counts[i], 'คิว', s[3]]));
+    rt.gaps.forEach((g, i) => out.push([g, r1(z.gaps[i]), 'นาที', rt.steps[i][1] + ' → ' + rt.steps[i + 1][1]]));
+    out.push(['รวม ออกบัตรคิว → จ่ายยา', r1(z.total), 'นาที', z.totalN + ' คิวที่มีเวลาครบต้น-ปลาย']);
+    out.push(['จ่ายยาภายใน 30 นาที', z.within == null ? '' : z.within, '%', '']);
+    out.push(['', '', '', '']);
+  });
+  sendXlsx('เส้นทางคิว', { title: 'ระยะเวลาแยกตามเส้นทาง (ผ่านการเงิน / ไม่ผ่านการเงิน)', widths: [40, 14, 10, 60], center: [1, 2],
+    header: ['รายการ', 'ค่า', 'หน่วย', 'ที่มา / ช่วง'], rows: out });
+}
 
 // HOSxP pharmacy steps: 1 บันทึกใบสั่งยา → 2 จัดยา → 3 ตรวจสอบยา → 4 จ่ายยา (a step not stamped is left out of its average)
 function renderRxSteps(rows) {
