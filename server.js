@@ -1044,18 +1044,19 @@ async function waitReport(sysId, sys, from, to, trace) {
         WHERE o.vn IN (${part.map(() => '?').join(',')})`, part);
     pt.forEach(r => rights.set(String(r.vn).trim(), { code: String(r.pttype || '').trim(), name: String(r.pttype_name || '').trim() }));
   }
-  // คิดเงิน: first receipt (rcpt_print) or debt slip (rcpt_debt) of the visit, not cancelled — the dashboard's
+  // คิดเงิน: first receipt (rcpt_print) or debt slip (rcpt_debt) of the visit issued after the queue ticket, not
+  // cancelled (one paid earlier in the visit, e.g. at registration, is not this trip to the cashier) — the dashboard's
   // ออกบัตรคิว → บันทึกใบสั่งยา → เช็คยา → คิดเงิน → จ่ายยา route
   const paid = new Map();
   for (let i = 0; i < vns.length; i += 500) {
     const part = vns.slice(i, i + 500), ph = part.map(() => '?').join(',');
-    const pr = await run(`6. เวลาคิดเงิน: ใบเสร็จ / ใบค้างชำระแรกของ visit (rcpt_print / rcpt_debt, VN ชุดที่ ${i / 500 + 1})`,
-      `SELECT vn, MIN(t) AS t_pay FROM (
+    const pr = await run(`6. เวลาคิดเงิน: ใบเสร็จ / ใบค้างชำระของ visit — ใช้ใบแรกหลังออกบัตรคิว (rcpt_print / rcpt_debt, VN ชุดที่ ${i / 500 + 1})`,
+      `SELECT vn, t AS t_pay FROM (
           SELECT vn, bill_date_time AS t FROM rcpt_print WHERE vn IN (${ph}) AND COALESCE(status, '') <> 'ABORT'
           UNION ALL
           SELECT vn, debt_date_time AS t FROM rcpt_debt WHERE vn IN (${ph}) AND COALESCE(status, '') <> 'ABORT') x
-        GROUP BY vn`, [...part, ...part]);
-    pr.forEach(r => { const t = toDate(r.t_pay); if (t) paid.set(String(r.vn).trim(), t); });
+        WHERE t IS NOT NULL ORDER BY vn, t`, [...part, ...part]);
+    pr.forEach(r => { const t = toDate(r.t_pay), vn = String(r.vn).trim(); if (t) (paid.get(vn) || paid.set(vn, []).get(vn)).push(t); });
   }
   // today: the last call of each queue from the day's call log (the table may have missed a call)
   const today = todayStr(), lastCall = new Map();
@@ -1073,7 +1074,7 @@ async function waitReport(sysId, sys, from, to, trace) {
     const cl = calls.get(String(r.vn || '').trim()) || {};
     const right = rights.get(String(r.vn || '').trim()) || {};
     const call1 = cl.call1 || called, oIn = cl.oIn || null, oCall = cl.oCall || null;
-    const pay = paid.get(String(r.vn || '').trim()) || null;
+    const pay = (paid.get(String(r.vn || '').trim()) || []).find(t => !issued || t >= issued) || null;
     return { date,
       // first call in this room + when the partner room (การเงิน / ห้องยา) received and called the same VN
       call1: call1 ? hms(call1) : '', call1Ts: call1 ? +call1 : null,
